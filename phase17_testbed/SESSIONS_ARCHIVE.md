@@ -7,6 +7,81 @@ carries at most one `## Session stopped` block; archives have no size cap. See
 
 ---
 
+## Session stopped — 2026-11-14 (Review-Session #22, Claude Code / Opus 5.5 (Max): **Review F-1/F-2/F-3 ✅ (0 Blocker)** · **Generalprobe ausgewertet** — Blocker **G1** (Instinct auf M3 abgeschnitten ⇒ K10) + **G2** (Debatten-Wanduhr) · **Fixes G1 `933b063` + G2 `e963fb9` + G2b `26443fb`** (Nikinger-Entscheidungen) · Scheduler seit Sa 09:06 im HOLD · `-S2`-Entwurf geschrieben · Σ **2071** → **2077**; **G1-Smoke ✅ PASS** · **`-S2` locked (T23)** · gepusht · **Start automatisch per Timer Mo 07:30** (`22b9275`))
+
+> **Auftrag:** Nikinger 2026-11-14 (Sa): die Generalprobe auswerten und dort weitermachen, wo die Fable-Session
+> aufgehört hätte (Review Block F + Auswertung, Next Nr. 3 des Session-#21-Blocks). Max-Modell ⇒ kein Advisor
+> (Nikinger-Regel 2026-11-14, Memory `feedback_max_models_no_advisor`).
+> **Betrieb:** der Fr-Abend-Stopp hatte nicht stattgefunden; der eurofleet-Wochenlauf startete die VM Sa 00:23 neu
+> und der Scheduler lief ohne Hold wieder an (G3). Stopp mit Hold durch diese Session (Nikinger-Freigabe).
+
+### Completed
+
+| # | Commit | Inhalt |
+|---|---|---|
+| 1 | — | **Review + Generalprobe-Auswertung** (read-only; Report-Trockenlauf + Journal-Export nach `/tmp/gp_reports/`): Abschnitt „Block F — Review (Muster AK22) + Generalprobe-Auswertung" oben — Messwerte, Befunde G1–G4, Hinweise H5–H9. Σ **2069** vorher selbst gemessen |
+| 2 | — | **Stopp (Nikinger-Freigabe):** `install_units.sh --hold` 09:06:28 → `systemctl --user stop` → `stopped cleanly` 09:09:54 → `ps` leer → `install_units.sh --check` exit 0 |
+| 3 | `933b063` | **G1** — `all_m3["instinct"]` = `_M3_INSTINCT` (32 768 Tokens / 480 s), Nikinger-Option A (Token + Timeout hoch, Denken bleibt an). +1 P8-Test, Negativ-Beweis rot |
+| 4 | `e963fb9` | **G2** — `_debate_config`: `wall_clock_timeout_s=240.0` für verlagerte Debatten. +1 P8-Test (+1 Assert im Anthropic-Pin), Negativ-Beweis rot. P8 302 → **304**, Σ **2071** (16/16 grün) |
+| 4b | `26443fb` | **G2b** (Folge-Befund, Nikinger-Entscheidung) — `max_cumulative_output_tokens=24_000` an derselben Stelle; Test umbenannt (`…_raises_the_wall_clock_and_output_caps`), Anthropic-Pin +1 Assert; keine neue Testzahl, Negativ-Beweis rot |
+| 5 | `03b0318` | Doku: Phasenkopf (Abschnitt Block F, Status, Sweep-Tabelle, dieser Block + Rotation #21 → `SESSIONS_ARCHIVE.md`) · Plan **§26.2** · P8-Kopf 🔁-Notiz · **`PHASE17_SHAKEDOWN_PREREGISTRATION_S2.md` (neu, `status: draft`)** + INDEX · Root-`CLAUDE.md` · eurofleet-Mitteilung §7 |
+| 6 | — | Memory: `feedback_max_models_no_advisor` (neu) · `project_phase17_testbed` (Nachtrag) |
+| 7 | `343e030` · `c147e95` | Doku-Nachträge: G2b · **G1-Smoke PASS** (Nikinger 12:29: 5 Instincts, `stop`, 7 798 Tokens, 49,2 s) |
+| 8 | `05173ec` | **T23** (Nikinger 2026-11-14) ⇒ `PHASE17_SHAKEDOWN_PREREGISTRATION_S2.md` `status: locked` · Phasenkopf/Plan/INDEX/Root nachgezogen · **gepusht** |
+| 9 | `22b9275` | **Start-Automatik** (Nikinger-Wunsch, Muster E-3): `scripts/s2_start.sh` (Guard 11-16 vor 08:55 · Pre-flight · Start nur Scheduler · Day-0 · Aktiv-Block-Eintragung + lokaler Commit, kein `set -e` wegen N3) + `phase17_testbed/systemd/tradingbot-s2-start.{service,timer}` (`OnCalendar=2026-11-16 07:30:00 Europe/Berlin`, `Persistent=true`) + `tests/test_s2_start.py` (+6 root, Negativ-Beweis Guard). Live-Dry-Run 14:08: Pre-flight grün, nichts verändert. Root 141 → **147**, Σ **2077** |
+
+### Next
+
+| # | Wann | Was | Wer |
+|---|---|---|---|
+| 1 | ✅ Sa 11-14 12:29 | **G1-Smoke PASS** — `ok=True instincts=5 finish_reason=stop out=7798 seconds=49.2` (gleiche Eingabe wie der Fr-15:32-Abbruch). Ursprüngliche Anweisung: ein echter M3-Call über die Instinct-Verdrahtung des Bots (Abo-Kontingent, Grenzkosten 0, 1–5 min). **PASS** = `ok=True` · `finish_reason=stop` · `instincts ≥ 1` · `seconds < 480`. Ausgabe an die Session | Nikinger |
+| 2 | ✅ | ~~G2b entscheiden~~ — entschieden 24 000, gebaut `26443fb` | — |
+| 3 | ✅ Sa 11-14 | **T23** (Nikinger) ⇒ `-S2` `status: locked` + Commit + **Push** (alle Commits seit `099e80d`) | — |
+| 4 | **Mo 11-16, 07:30 (automatisch)** | `tradingbot-s2-start.timer` → `scripts/s2_start.sh`: Guard (nur 11-16 vor 08:55) · Pre-flight · `--release-hold` → `install_units.sh` → Start **nur** des Schedulers · Startzeile `all_m3` · `preflight failed`-Zählung · `is-active` · **Aktiv-Block eingetragen + lokal committet** (vor 09:00). Log: `data/state/s2_start.log` + `journalctl --user -u tradingbot-s2-start.service`. **Vorher (Nikinger, einmal):** Timer installieren (Befehl in der Antwort der Session / Plan §26.2). Nach 09:00 lesend: erster `llm_io.jsonl`-Datensatz · 0 `claude-*`-Records | Timer · Nikinger/Session lesend |
+| 5 | Mo 11-16 / Di 11-17 | Fenster `-S2`: kein Eingriff, keine Ausführer-Sitzung auf dem MiniMax-Key (Mo 07:30 – Di 18:00), kein Reboot | — |
+| 6 | Mi 11-18 | Journal-Export + Report (Befehl in der `-S2`-Datei) → Auswertung → Offline-Review | Nikinger / Claude Code |
+
+**G1-Smoke (Nikinger, aus der Shell auf der VM; Meter und DB-Kopie nach `/tmp`, nichts in `data/`):**
+
+```bash
+cd /home/trading-bot/trading-bot/phase8_scheduler && cp ../data/trading_bot.sqlite /tmp/smoke_g1.sqlite && \
+../phase1_broker_wrapper/.venv/bin/python - <<'PY'
+import time
+from pathlib import Path
+import scripts.wiring as w
+w._USAGE_LOG = Path("/tmp/smoke_g1_usage.json")   # Meter nach /tmp, nicht data/state
+from reward import RewardConfig
+from instinct import SingleShotInstinctExtractor
+from persistence import Database
+cfg = RewardConfig()
+client = w._build_llm("instinct", "all_m3", default_model=cfg.lesson_model,
+                      max_tokens=w._INSTINCT_EXTRACTOR_MAX_TOKENS,
+                      temperature=cfg.lesson_temperature,
+                      timeout_s=w._INSTINCT_EXTRACTOR_TIMEOUT_S)
+db = Database("/tmp/smoke_g1.sqlite")
+t0 = time.monotonic()
+res = SingleShotInstinctExtractor(llm_client=client).extract(
+    lessons=db.get_recent_lessons(n=20), rewards=db.get_recent_rewards(n=20))
+u = client.last_usage or {}
+print(f"ok={res.ok} instincts={len(res.instincts)} finish_reason={client.last_finish_reason} "
+      f"out={u.get('output_tokens')} seconds={time.monotonic()-t0:.1f} error={res.error}")
+PY
+```
+
+Trocken geprüft (2026-11-14, ohne LLM-Call): Client `MiniMax-M3` · 32 768 · 480 s · Meter `/tmp/smoke_g1_usage.json` · 20 Lessons + 20 Rewards (dieselben `n` wie die Bridge). **FAIL-Lesart:** `out=32768` + `finish_reason=length` ⇒ das Limit reicht nicht (nächster Hebel: Denken für die Instinct-Rolle aus — Option B, Nikinger-Entscheidung) · HTTP-400-Fehler ⇒ 32 768 über der M3-Obergrenze (Limit senken).
+
+### Open questions / blockers
+
+- **G1-Rest:** der Smoke (PASS, 7 798 Tokens) belegt Annahme von 32 768 + Schema, aber noch keine Ausgabe > 8 192 — ob MiniMax darüber liefert oder still kappt, zeigt erst `-S2` (berichtete max. Instinct-Output-Tokens; ein `finish_reason=length` bei 8 192 trotz 32 768 wäre der Beleg für eine stille Kappung ⇒ Hebel: Denken für die Instinct-Rolle aus).
+- **Stop-Latenz:** im WINDOW kann die Zyklusarbeit jetzt länger dauern (Debatte ≤ 240 s, Instinct ≤ 2 × 480 s bei Timeout + Retry, dazu der Zyklus-Sleep ≤ 300 s) als `TimeoutStopSec=360` — ein Stopp **im** WINDOW kann in SIGKILL enden (bei offener Position war das schon vorher so; die Re-Adoption B-5 fängt es auf). Operator-Stopps liegen nach 17:35 (außerhalb des WINDOW) ⇒ kein Blocker.
+- **Push:** erledigt nach T23 (Nikinger-Freigabe 2026-11-14) — `origin/main` = HEAD dieser Session.
+- **Hinweise H5–H9** (Abschnitt Block F) — kein Handlungsbedarf für `-S2`; H5/H6 sind Input für Prereg v5.
+- `tradingbot-e3-deploy.service` steht weiter auf `failed` (N3, Aufräumen bei E-6).
+- **Advisor:** nicht konsultiert (Nikinger-Regel für Max-Modelle).
+- **Σ 2071** selbst gemessen (16 Suites einzeln + root).
+
+> **Ältere Session-Blöcke** (verbatim ausgelagert, newest-first): [SESSIONS_ARCHIVE.md](./SESSIONS_ARCHIVE.md) — Rotation per Doc-Layers-Konvention ([docs/DOC_LAYERS_CONVENTION.md](../docs/DOC_LAYERS_CONVENTION.md)).
+
 ## Session stopped — 2026-11-12 (Exec-Session #21, Ausführer in OpenCode / MiniMax-M3: **Block F gebaut** — F-1 K12 im Report (P16) · F-2 Eingabe-Rekorder (P8) · F-3 Flip 2 `all_m3` (P8); Σ 2061 → **2069**, 16/16 grün; Bot 18:47:48 mit `llm_profile=all_m3` neu gestartet ⇒ Generalprobe Fr 11-13; **Review durch Claude Code steht aus**)
 
 > **Auftrag:** Nikinger 2026-11-12 (Phase-17-Exec-Auftrag): Plan §26 (Block F) bauen — Bau = Ausführer, Review = Claude Code; Generalprobe-Weg G bestätigt (2026-11-12 17:05).

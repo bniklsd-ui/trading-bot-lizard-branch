@@ -90,6 +90,8 @@ filtering, validation, or any deterministic logic — STOP. Use code instead.
 
 ## Current state
 
+> 🟡 **2026-11-17 Korrektur zu `-S2` (Sonnet 5.5):** das Fenster Mo 11-16 / Di 11-17 hat **nie gehandelt** (Preflight-DNS-Fehlstart, Unit `failed`, formal FAIL an K1). Scheduler seit 11-17 18:30 im Hold. Nächster Block **G** (Plan §27, Phasenkopf) → `-S3` Mi 11-18 / Do 11-19.
+>
 > **🔄 2026-10-17 — Phase 17 (Prüfstand) ERÖFFNET (Plan-Session, Opus 5.5).** Plan
 > [`docs/concepts/phase17_testbed_plan.md`](./docs/concepts/phase17_testbed_plan.md), Phasenkopf
 > [`phase17_testbed/CLAUDE.md`](./phase17_testbed/CLAUDE.md). **Keine neuen Features** — tiefe Härtung des

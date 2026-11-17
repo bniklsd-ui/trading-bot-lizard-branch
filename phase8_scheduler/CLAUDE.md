@@ -8,7 +8,7 @@ down:
   - ./SESSIONS_ARCHIVE.md      # full session history (L3)
   - ./README.md
   - ../docs/concepts/phase8_scheduler_concept.md   # full concept/plan snapshot (L3)
-updated: 2026-07-11 | 2026-11-12 (Phase-17 F-2 + F-3 cross-phase edit — **Eingabe-Rekorder** (`data/state/llm_io.jsonl`, fail-soft) + **Flip 2** `llm_profile="all_m3"`, additiv, Σ 2061 → 2069) | 2026-11-04 (Phase-17 E-2 cross-phase edit — Token-Budget-Ausnahme deckt die ganze MiniMax-Familie, additiv, Σ 2053) | 2026-10-19 (Phase-17 B-5 cross-phase edit, additiv, Σ 1985) | 2026-10-19 (Phase-17 B-6 cross-phase edit, additiv, Σ 1988) | 2026-11-03 (Phase-17 B-7 cross-phase edit, additiv, Σ 2004) | 2026-11-03 (Phase-17 C-1…C-6 cross-phase edit, additiv, Σ 2041) | 2026-11-03 (Phase-17 M-1 cross-phase edit — Bot-Provider MiniMax, additiv, Σ 2042) | 2026-11-03 (Phase-17 C-8 Flip 1 cross-phase edit — llm_profile=research_m3, additiv, Σ 2043) | 2026-11-04 (Phase-17 D-1 cross-phase edit — Token-Budget-Ausnahme an `budget_exempt_models`, additiv, Σ 2046)
+updated: 2026-07-11 | 2026-11-17 (Phase-17 G-1 cross-phase edit — **Preflight-Netz-Retry** in `scheduler/runner.py`: nur `NETWORK_ERROR` wird wiederholt (30 s × 150, `SchedulerConfig`, injizierbarer `clock.sleep`, WARNING statt CRITICAL, Stop/Kill im Wartezeitraum ⇒ PreflightError; Keyring/DB + alle anderen Codes fail-closed ohne Retry; +4 P8-Tests, Σ 2077 → 2084) | 2026-11-12 (Phase-17 F-2 + F-3 cross-phase edit — **Eingabe-Rekorder** (`data/state/llm_io.jsonl`, fail-soft) + **Flip 2** `llm_profile="all_m3"`, additiv, Σ 2061 → 2069) | 2026-11-04 (Phase-17 E-2 cross-phase edit — Token-Budget-Ausnahme deckt die ganze MiniMax-Familie, additiv, Σ 2053) | 2026-10-19 (Phase-17 B-5 cross-phase edit, additiv, Σ 1985) | 2026-10-19 (Phase-17 B-6 cross-phase edit, additiv, Σ 1988) | 2026-11-03 (Phase-17 B-7 cross-phase edit, additiv, Σ 2004) | 2026-11-03 (Phase-17 C-1…C-6 cross-phase edit, additiv, Σ 2041) | 2026-11-03 (Phase-17 M-1 cross-phase edit — Bot-Provider MiniMax, additiv, Σ 2042) | 2026-11-03 (Phase-17 C-8 Flip 1 cross-phase edit — llm_profile=research_m3, additiv, Σ 2043) | 2026-11-04 (Phase-17 D-1 cross-phase edit — Token-Budget-Ausnahme an `budget_exempt_models`, additiv, Σ 2046)
 ---
 # CLAUDE.md — Phase 8: Scheduler (`phase8_scheduler/`)
 
@@ -662,6 +662,29 @@ wiring.py:149` als Vorlage; `phase4_research/scripts/wiring.py:50`):
 >   mit dem Pre-Fix-Code genau die 2 neuen Tests rot. Startup-Check (`_check_llm_profile`) offline grün.
 > - Cross-Phase-Edit im Phase-17-Plan autorisiert (Plan §26.2, T13: Code in P8 ✓).
 >   `phase17_testbed/CLAUDE.md` Abschnitt „Block F — Review + Generalprobe" + Session-#22-Block.
+
+> 🔁 **Phase-17 (Prüfstand) G-1 edit (2026-11-17, Exec-Session #23 — Preflight-Netz-Retry, code = source of truth):**
+>   `scheduler/runner.py::preflight()` ruft den Broker-Connect jetzt **in einer Retry-Schleife** auf:
+>   nur der Envelope-Code **`NETWORK_ERROR`** (Transport-Fehler: DNS/Timeout/refused) wird wiederholt —
+>   `preflight_net_retry_interval_s` (30 s) × `preflight_net_retry_attempts` (150) aus
+>   `SchedulerConfig` (`scheduler/config.py`, neben `backoff_*`; **keine** CLI-Flags). Die Wartezeit
+>   läuft über den **injizierten** `self._clock.sleep` (in Tests deterministisch), der Zähler ist ein
+>   **Versuchszähler** (keine Uhr-Abfrage). **Vor jedem Wiederholungs-Versuch** prüft der Runner
+>   `self._stop_requested` (SIGTERM/SIGINT) und `killswitch.is_set(self._kill_path)` ⇒
+>   `PreflightError("… stop requested/kill switch during preflight network retry")` — die Prüfung sitzt
+>   bewusst **im Retry-Pfad**, damit ein Stop bei gesundem Broker weiterhin in die normale
+>   Graceful-Shutdown der Loop führt. Die Wiederholungen loggen **`warning`** (K5 zählt CRITICALs).
+>   **Fail-closed ohne Retry:** Keyring-/DB-Fehler (`preflight_fn`) und **jeder** andere Envelope-Code
+>   (z. B. `AUTH_ERROR`) ⇒ sofort `PreflightError("broker connect failed: …")` wie bisher.
+>   Hintergrund: Plan §27 G-B1 (2026-11-16, DNS-Störung ⇒ drei Sofort-Starts, Unit `failed`, je Start
+>   eine K1-Startzeile). Modul-Docstring-Reconciliation **#10** in `runner.py` ergänzt.
+> - **+4 P8-Tests** (304 → **308**, `tests/test_runner.py`): `NETWORK_ERROR` ×2 dann ok (3 connects,
+>   2 × 30 s) · permanent ⇒ `PreflightError` nach `attempts+1` connects · `AUTH_ERROR` ⇒ 1 Connect,
+>   kein Schlaf · Stop/Kill im Wartezeitraum ⇒ `PreflightError`, 0 Trades. Negativ-Beweis: mit dem
+>   pre-G-1-Code sind 3 der 4 Tests rot.
+> - **Nicht angefasst:** Loop, Gates/VETOs/Sizing, Kill-Switch-Semantik, `config_from_args`/CLI.
+> - Cross-Phase-Edit im Phase-17-Plan autorisiert (Plan §27 G-1, T13: Code in P8 ✓).
+>   `phase17_testbed/CLAUDE.md` Session-#23-Block + Plan §27.
 
 ---
 

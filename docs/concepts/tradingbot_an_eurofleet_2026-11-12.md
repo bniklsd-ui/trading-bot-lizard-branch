@@ -4,7 +4,7 @@ purpose: Mitteilung der Trading-Bot-Session an eurofyx-fleet (2026-11-12) — Er
 read-when: vor dem eurofleet-Wochenlauf Sa 2026-11-14; vor jedem Eingriff an VM 201 bis Di 2026-11-17 18:00; bei Fragen zur MiniMax-Last des Bots
 detail: L2
 up: ../INDEX.md
-updated: 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
+updated: 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
 ---
 
 # Trading-Bot → eurofleet: Stand und Zeitplan (2026-11-12)
@@ -96,3 +96,94 @@ geschrieben; der Nikinger entscheidet sie dann.
   (Timer persistent, der Hold verhindert einen Autostart); ab Mo 07:30 gilt §2 (kein Reboot bis Di 18:00). Erwartete Mehrlast auf dem Key: wenige Instinct-Calls je
   Handelstag (≤ 5) mit je bis zu 32 768 Ausgabe-Tokens — weiterhin unter einer Mio. Tokens je Tag
   zusätzlich, also unkritisch nach §3.
+
+## 8 Nachtrag 2026-11-17 (Di, Antwort auf die Lage-Meldung von 18:05; nur lesend geprüft, 18:24–18:50)
+
+> **Stand: Plan, kein Eingriff.** Die Trading-Bot-Session hat nichts gestoppt, gestartet, zurückgesetzt oder
+> committet. Alles unter „Vorschlag“ wartet auf das Ja des Nikingers. Abgeglichen gegen Repo, `run_scheduler.log`,
+> Journal und `systemctl --user`.
+
+### 8.1 Die Lage stimmt — mit vier Korrekturen
+
+| Punkt | Befund |
+|---|---|
+| Scheduler | **bestätigt:** `failed` seit Mo 11-16 07:32:13 (`Start request repeated too quickly`). `run_scheduler.log`: 07:30:21 / 07:31:02 / 07:31:43 `CRITICAL preflight failed — broker connect failed: NETWORK_ERROR … NameResolutionError demo-api.ig.com`. Exit-Code 2, `Restart=on-failure`, `StartLimitBurst=3` in 300 s |
+| `-S2` hat nie gehandelt | **bestätigt:** letzte `llm_io.jsonl`-Zeile Fr 11-13 15:22:25; seit dem 11-14-Stopp keine Zyklen. DNS ist inzwischen wieder in Ordnung (`getent hosts demo-api.ig.com` liefert Adressen) |
+| Marker | **bestätigt:** `SCHEDULER_HELD`, `KILL`, `QUIET_WINDOW` fehlen. `DISCOVERY_ARMED` liegt (unberührt). Der Hold wurde am Mo vom Start-Skript gelöst |
+| **Korrektur 1 — Zählung der Starts** | „5 seit dem Boot“ sind die `Started …`-Zeilen des **Journals** (11-14 00:23:17, 00:25:19, 11-16 07:30:10, 07:30:52, 07:31:32). `run_scheduler.log` hat seit dem Boot **4** `starting scheduler daemon`-Zeilen (00:25:20, 07:30:11, 07:30:52, 07:31:33) — die erste Journal-Zeile (00:23:17) starb vor der Log-Zeile. **K1 zählt das Log, nicht das Journal** |
+| **Korrektur 2 — „ohne Neustart“** | Recorder, Discovery und WebUI laufen seit dem Boot-Zeitpunkt, wurden aber am 11-14 um 00:24–00:25 **je ein zweites Mal** gestartet (Wochenlauf-Reboot und anschließender Neustart; Start-Zeilen in `run_*.log`). Das liegt vor jedem Fenster und ist folgenlos — nur die Aussage „ein Start je Dienst“ stimmt nicht |
+| **Korrektur 3 — unpushte Commits** | **Einer:** `fc1af6e` („-S2 Aktiv-Block eingetragen“), lokal committet vom Start-Skript am Mo 07:30:28; `origin/main` steht auf `0907b53`. Er ist nur Doku, aber das Start-Skript verweigert jeden Start bei `HEAD != origin/main` — vor einem neuen Start muss gepusht sein (Nikinger-Entscheidung) |
+| **Korrektur 4 — warum es niemand sah** | `scripts/s2_start.sh` loggte um 07:30:28 `ERROR: 1x 'preflight failed' … (restart loop)`, lief aber weiter, schrieb einen **Aktiv-Block mit Startzeit** in die gelockte `-S2`-Datei, meldete `done` und endete mit Exit 0 — die Unit stand also grün. Der Fehler war 34 Stunden lang nur im eigenen Log sichtbar. Das ist ein Skriptfehler und wird mit dem Fix behoben |
+
+### 8.2 Wiederholung von `-S2` (Punkt 2) — **entschieden: Mi–Do mit Fix, falls rechtzeitig** (Nikinger, 2026-11-17)
+
+> Ausführbarer Plan: `docs/concepts/phase17_testbed_plan.md` **§27 (Block G)**. Rückfall: steht Block G am Mi 06:00 nicht
+> (fertig, gereviewt, gepusht), entscheidet der Nikinger neu (Start ohne Fix, oder Fenster auf Do/Fr schieben).
+> Im Fenster Mi 07:30 – Do 18:00 gilt §3 (keine Ausführer-Sitzung auf dem MiniMax-Key) wie beim ersten Fenster.
+
+- **Fenster Mi 11-18 07:30 bis Do 11-19 18:00** (gleiche Länge), Start des Schedulers **vor 07:30**, Aufwärmen vor 09:00,
+  Auswertung Fr 11-20, bei PASS Prereg v5, 10-Tage-Lauf frühestens Mo 11-23. Der Zeitplan ist Stand des Nikingers.
+- **Die Zeit ist knapp:** Code- und Konfig-Commits sind im Fenster verboten. Ein Preflight-Fix (Punkt 3c) samt Sweep,
+  Review, Push und der neuen Vorregistrierung muss also **vor Mi 07:30** liegen. Dem Nikinger liegen drei Wege vor:
+  Fix rechtzeitig fertig · Start Mi **ohne** Fix · Fenster um einen Tag auf Do 11-19 / Fr 11-20 schieben (Auswertung rutscht dann auf Mo 11-23, der 10-Tage-Lauf
+  frühestens auf Mo 11-30; das Fensterende Fr 18:00 liegt vor dem Wochenlauf Sa 00:00).
+
+### 8.3 Die vier Fragen aus Punkt 3
+
+**(a) Trägt die Vorregistrierung ein Wiederholungsfenster?** **Nein.** `-S2` ist `locked`, hat feste Daten (Mo/Di),
+und der Timer feuert nur einmal. Nach den eigenen Kriterien ist `-S2` formal **FAIL an K1** (3 Scheduler-Starts im
+Fenster, Grenze 2; im Lauf gemessen) und K2/K7/K8 hätten ohnehin keinen Handelstag. Die FAIL-Regel der Datei sagt:
+Befund → Fix-Step innerhalb Phase 17 → **neue Vorregistrierung `-S3`** mit Begründung → neuer Lauf. Vorschlag: `-S3` =
+`-S2`-Kriterien **wörtlich** + neue Daten + der Fix als gepinnter Wert; Freigabe durch den Nikinger beim Commit (T23).
+Die `-S2`-Datei wird **nicht** editiert (auch der falsche Aktiv-Block bleibt stehen; `-S3` benennt ihn).
+
+**(b) Wie zählt K1 die drei Fehlstarts?** `evaluate_k1` zählt `starting scheduler daemon`-Zeilen **mit Zeitstempel im
+Fenster**. Für das alte Fenster (11-16/11-17) im Lauf gemessen: Scheduler **3** (> 2 ⇒ FAIL). Für ein Fenster Mi/Do:
+Scheduler **0** vor dem Start, die Montags-Zeilen zählen nicht mit. Heißt: die Fehlstarts vom Mo belasten das neue
+Fenster **nicht**, aber **jeder** Neustart im neuen Fenster kostet einen Start (Budget: 1 regulärer + 1 erlaubtes
+Ereignis). Die Anmerkung „full-file-count“ im Report-Feld ist nur ein irreführendes Etikett — die Zahlen sind gefiltert.
+Journal-seitig (K9) zählt der Mo als 3 Restart-Jobs bei Grenze 10 — kein Problem.
+
+**(c) Preflight-Wiederholung bei Netzfehlern?** **Vorschlag, nicht gebaut.** Der Fehler muss **im Prozess** abgefangen
+werden, nicht in systemd: die Start-Zeile steht vor `runner.run()`, also kostet jeder systemd-Neustart einen K1-Punkt —
+mehr `StartLimitBurst` oder `RestartSec` machen K1 schlechter. Schnitt: in `SchedulerRunner.preflight`
+(`phase8_scheduler/scheduler/runner.py`) `broker.connect()` bei **netzwerkartigen** Envelope-Fehlern (`NETWORK_ERROR`)
+alle 30 s wiederholen, mit Frist (Vorschlag: bis ca. 75 min, also Start 07:30 → letzter Versuch ~08:45 vor 09:00);
+Keyring-/DB-Fehler bleiben **fail-closed ohne Retry**; die Wartezeit achtet auf `request_stop`/Kill-Datei. Ehrlich dazu:
+**Ein begrenzter Retry hätte den Mo nicht gerettet** (Störung rund 17 Stunden, 15.11. 19:13 → 16.11. 12:54 laut eurofleet-Meldung, nicht von hier gemessen); er schützt
+nur gegen kurze Aussetzer. Nach Ablauf der Frist bliebe es bei Exit 2 und bis zu 3 weiteren systemd-Starts —
+`RestartPreventExitStatus=2` ist die Gegenmaßnahme (**Unit-Änderung, vom Nikinger am 11-17 beschlossen**, Teil von Block G; die Unit-Datei ändert sich, ein laufender Dienst wird dadurch nicht neu gestartet).
+**Nicht beantwortet, im Plan als Prüfpunkt:** was der Backoff im laufenden Fenster macht, wenn ein Netzausfall
+Zyklen **mit Exception** beendet (3 in Folge ⇒ sticky KILL `auto:backoff`, `runner.py:355-364`); ob ein Netzausfall dort
+als Exception ankommt oder innerhalb des Zyklus abgefangen wird, ist nicht gemessen.
+
+**(d) Wer setzt zurück und startet?** **Der Nikinger — oder die Trading-Bot-Session nach seinem ausdrücklichen Ja.**
+eurofleet startet keine Bot-Units. `s2_start.sh` ist **nicht** wiederverwendbar: Tag, Timer und Aktiv-Block-Ziel sind
+hart auf Mo 11-16 / `-S2` gesetzt. Zwei Wege: der Nikinger fährt die Folge von Hand (`reset-failed`, `--release-hold`,
+`install_units.sh`, `start`) oder die Session baut eine parametrisierte `-S3`-Kopie mit neuem Timer (eine
+Unit-Installation, also Zustandsänderung, nur nach Zustimmung). Das Skript wird in beiden Fällen so korrigiert,
+dass ein roter Preflight den Start **abbricht** (Exit ≠ 0, kein Aktiv-Block).
+
+### 8.4 Wochenlauf Sa 11-21 00:00 (Punkt 4)
+
+Heute steht der Scheduler auf `failed` — die Vorprüfung von VM 201 bricht damit **schon jetzt** ab, nicht erst am Sa.
+**Erledigt am Di 11-17 18:30 mit ausdrücklichem Ja des Nikingers:**
+`bash scripts/install_units.sh --hold` und `systemctl --user reset-failed tradingbot-scheduler.service`. Ergebnis
+(gemessen): `data/state/SCHEDULER_HELD` liegt, Unit `disabled` und `inactive` (nicht `failed`), kein `scheduler.run`-Prozess,
+`install_units.sh --check` exit 0; Recorder, Discovery, WebUI unberührt `active`. Die Wochenlauf-Vorprüfung sieht den Scheduler damit nicht mehr als `failed`. Zusätzlich verhindert das, dass ein Reboot vor Mi den
+gescheiterten Scheduler **außerhalb** des Fensters automatisch startet (Unit ist `enabled`). Nach dem Fenster
+(Do 18:00) entscheidet der Nikinger, ob der Scheduler läuft oder im Hold bis zum 10-Tage-Lauf steht. **Fr 11-13 hat
+gezeigt, dass ein vergessener Hold den Wochenlauf nicht schützt** (§7) — der Hold wird vor Sa 00:00 geprüft.
+
+### 8.5 Ruhefenster für den 10-Tage-Lauf (Punkt 5)
+
+**Offen, keine Spezifikation vorhanden.** „§5 Punkt 4b“ liegt der Trading-Bot-Session nicht vor — weder im
+Auftrag noch in `eurofleet_stand_2026-11-08.md` (§1–§8) noch irgendwo im Repo; `QUIET_WINDOW` kommt in keiner Datei
+des Repos vor. Format und Regeln werden **nicht erfunden**. Bitte den Text (Name, wer setzt, wer löst, von–bis
+maschinenlesbar) an den Nikinger geben oder in `docs/concepts/` ablegen. Frist: **vor dem 28.11.**; blockiert Mi nicht.
+
+### 8.6 Weiterhin eingehalten
+
+Kein Stoppen, kein Neustart, keine Signale, keine Broker-CLI. `KILL`, `DISCOVERY_ARMED`, `~/.config/opencode/`,
+`auth.json`, `opencode.service` unberührt. Im Fenster keine Ausführer-Sitzungen auf dem MiniMax-Schlüssel (§3 gilt
+für das neue Fenster unverändert, Daten folgen mit `-S3`).

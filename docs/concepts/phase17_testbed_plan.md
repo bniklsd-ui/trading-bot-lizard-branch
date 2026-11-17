@@ -10,7 +10,7 @@ down:
   - ../../phase16_activation/PHASE16_LLM_SWITCH_PLAN.md      # 📕 ungebauter LLM-Plan (hier abgelöst, §1 T4/T16)
   - ../../phase16_activation/PHASE16_AUTONOMY_PREREGISTRATION_v3.md  # 📕 Kriterien K1–K9 (Basis für v5)
   - ../../phase16_activation/scripts/autonomy_report.py      # Report-Skript (Block E erweitert es in place)
-updated: 2026-11-11 (**§26 — nächster Block F**: Fix-Step nach dem S1-FAIL = Flip 2 `all_m3` + Eingabe-Rekorder + K12 „LLM-Verfügbarkeit", Fund Debatten-Caps, Generalprobe-Vorschlag, Inhalt der `-S2`; Plan zur Freigabe, kein Code) | 2026-11-11 (**§25 Nachtrag — Shakedown S1 FAIL an K6**: Ergebnis von §24, Korrektur gegen §11 Nr. 7 (Anthropic-Schätzung widerlegt), nächster Block = Fix-Entscheidung → Fix-Step → `-S2`; doc-only) | 2026-11-09 (**§24 Nachtrag — E-4-Abschluss + E-5** für Mi 2026-11-11: Export + Report wörtlich, Auswertung, D-2/Flip-2/Modell, Prereg v5; Frist 11-15 entfällt (MiniMax Go verlängert, Kontingent geteilt ⇒ keine Exec-Session im Fenster); e3_deploy.sh-Fix nach D2) | 2026-11-06 (**§23 Nachtrag — Ergänzung: D1 = Mo 2026-11-09** (der Fr 06.11. war nach
+updated: 2026-11-17 (**§27 — `-S2` hat nie gehandelt (DNS-Fehlstart Mo 11-16), Block G = Preflight-Netz-Retry + Unit `RestartPreventExitStatus=2` + Start-Skript-Abbruch + `-S3`-Vorregistrierung; Hold + reset-failed 18:30 ausgeführt**) | 2026-11-11 (**§26 — nächster Block F**: Fix-Step nach dem S1-FAIL = Flip 2 `all_m3` + Eingabe-Rekorder + K12 „LLM-Verfügbarkeit", Fund Debatten-Caps, Generalprobe-Vorschlag, Inhalt der `-S2`; Plan zur Freigabe, kein Code) | 2026-11-11 (**§25 Nachtrag — Shakedown S1 FAIL an K6**: Ergebnis von §24, Korrektur gegen §11 Nr. 7 (Anthropic-Schätzung widerlegt), nächster Block = Fix-Entscheidung → Fix-Step → `-S2`; doc-only) | 2026-11-09 (**§24 Nachtrag — E-4-Abschluss + E-5** für Mi 2026-11-11: Export + Report wörtlich, Auswertung, D-2/Flip-2/Modell, Prereg v5; Frist 11-15 entfällt (MiniMax Go verlängert, Kontingent geteilt ⇒ keine Exec-Session im Fenster); e3_deploy.sh-Fix nach D2) | 2026-11-06 (**§23 Nachtrag — Ergänzung: D1 = Mo 2026-11-09** (der Fr 06.11. war nach
   10:07 nicht mehr möglich ⇒ K7 by construction) **+ der Deploy läuft automatisch** via
   `scripts/e3_deploy.sh` + systemd-Timer `OnCalendar=2026-11-09 07:30:00 Europe/Berlin`,
   `Persistent=true`; zwei Guardrails: 09:00-Guard und `changes()`-Guard; 6 neue root-Tests) | 
@@ -2826,3 +2826,74 @@ kein `e3_deploy.sh`-Fix und kein E-6 (beides nach `-S2`-PASS, §24 E-24e) · kei
 | `-S2`-Vorregistrierung (F-26g) | `phase17_testbed/PHASE17_SHAKEDOWN_PREREGISTRATION_S2.md` — Inhalt F-26g + gepinnte G1/G2/G2b-Werte; **`locked` nach G1-Smoke-PASS + T23 (Nikinger, 2026-11-14)**, gepusht |
 | Start-Automatik (Nikinger-Wunsch, Muster §23/E-3) | `scripts/s2_start.sh` + `phase17_testbed/systemd/tradingbot-s2-start.{service,timer}` (`OnCalendar=2026-11-16 07:30:00 Europe/Berlin`, `Persistent=true`) — führt den Block „Start am D1-Morgen“ der `-S2`-Prereg aus (release-hold → install → **nur** Scheduler starten), mit Guard (nur 11-16 vor 08:55, sonst exit 1), Pre-flight (HEAD == origin/main · `--check` · kein Prozess · Keyring), Day-0-Sofortchecks und **Aktiv-Block-Eintragung vor 09:00** (lokaler Doku-Commit). `22b9275`, +6 root-Tests, Σ **2077**. Installation = ein Nikinger-Befehl (`cp` der Units · `daemon-reload` · `enable --now` des Timers) |
 | Nicht geändert | kein Kriterium (F-26e-Disziplin), kein Cap außer Wanduhr + Output-Cap der verlagerten Debatte, keine Prereg v5, kein `e3_deploy.sh`-Fix, kein E-6 |
+
+## §27 Nachtrag 2026-11-17 — `-S2` hat nie gehandelt (Preflight-Fehlstart, DNS-Störung); Block G = Fix-Step → `-S3` (Sonnet 5.5, Claude Code, im Auftrag des Nikingers)
+
+> **Quelle der Wahrheit:** Code + Logs, am 2026-11-17 18:24–18:50 gelesen (nichts gestartet/gestoppt außer dem
+> freigegebenen Hold unten). Antwort an eurofleet: `docs/concepts/tradingbot_an_eurofleet_2026-11-12.md` §8.
+
+> **Status 2026-11-17 (Exec-Session #23, OpenCode/MiniMax-M3 — Ausführer):** **G-1 ✅ · G-2 ✅ · G-3 ✅ gebaut**
+> (Σ **2077 → 2084**, 16/16 Suites grün, `check_doc_rotation.py` exit 0). **G-4** (`-S3`-Vorregistrierung — schreibt
+> Claude Code), **G-6** (Review Claude Code/Opus) und **G-7** (Lock + Push + Timer-Installation + Start) stehen aus.
+> **2 Abweichungen vom Plan** (im Phasenkopf protokolliert, hier nur kurz): (a) die Root-Tests
+> `tests/test_s2_start.py` waren **schon auf `main` rot** (2 Fehler) — die `-S2`-Vorregistrierung hatte ihre vier
+> `*(einzutragen)*`-Platzhalter durch den echten Start am 11-16 verloren (Commit `fc1af6e`); das Test-Fixture
+> benutzt jetzt eine **synthetische** Vorregistrierungs-Vorlage statt der Live-Datei; (b) der Aktiv-Block-Writer
+> wurde um **einen** Timer-Namen parametrisiert (aus dem Prereg-Tag abgeleitet: `-S2` → `tradingbot-s2-start.timer`,
+> `-S3` → `tradingbot-s3-start.timer`) — die vier **Platzhalter-Zeilen** sind unverändert.
+
+### 27.1 Befund
+
+| # | Befund | Beleg |
+|---|---|---|
+| G-B1 | `-S2` ist nie gehandelt: Mo 11-16 07:30:11/:52/:33 drei Starts, jeder endet nach ~10 s mit `CRITICAL preflight failed — broker connect failed: NETWORK_ERROR … NameResolutionError demo-api.ig.com`, Exit 2, `Restart=on-failure` + `StartLimitBurst=3`/300 s ⇒ Unit `failed` seit 07:32:13. Ursache: DNS-Störung im Heimnetz (laut eurofleet 11-15 19:13 → 11-16 12:54) | `run_scheduler.log` 22812–22817, `journalctl --user -u tradingbot-scheduler` |
+| G-B2 | **`-S2` ist nach eigenen Kriterien FAIL an K1** (Scheduler 3 > 2, mit `evaluate_k1` selbst gemessen); K2/K7/K8 hätten keinen Handelstag. Datei ist `locked`, feste Daten, Timer feuert einmal ⇒ **kein** Wiederholungsfenster | `PHASE17_SHAKEDOWN_PREREGISTRATION_S2.md`, `autonomy_report.py:819` |
+| G-B3 | **Start-Skript hat den Fehler verschluckt:** `s2_start.sh` loggte `ERROR: 1x 'preflight failed'`, lief aber weiter, schrieb einen Aktiv-Block mit Startzeit in die gelockte `-S2`-Datei (`fc1af6e`, lokal, **nicht gepusht**), endete mit Exit 0 ⇒ 34 h unbemerkt | `data/state/s2_start.log`; `scripts/s2_start.sh` (Block „Day-0-Checks“, `pf`) |
+| G-B4 | Preflight hat **keinen** Netz-Retry; Retry nur über systemd, und jeder systemd-Neustart schreibt eine neue `starting scheduler daemon`-Zeile (Zeile steht **vor** `runner.run()`, `run.py:207`) = +1 K1 | `runner.py:292` · `run.py:207-220` |
+| G-B5 | Scheduler-Unit war `enabled` + `failed` ⇒ ein Reboot vor Mi hätte ihn außerhalb des Fensters gestartet | `systemctl --user` |
+
+### 27.2 Entscheidungen des Nikingers (2026-11-17)
+
+1. **Hold + reset-failed jetzt** — ✅ **ausgeführt 18:30** (`install_units.sh --hold`, `systemctl --user reset-failed tradingbot-scheduler.service`): Marker `data/state/SCHEDULER_HELD`, Unit `inactive`/`disabled`, kein `scheduler.run`-Prozess, `install_units.sh --check` exit 0. Recorder/Discovery/WebUI unberührt. Deckt Wochenlauf Sa 11-21 00:00 ab.
+2. **Fenster Mi 2026-11-18 07:30 bis Do 2026-11-19 18:00 (D1/D2) mit Fix, falls rechtzeitig.** Wenn Block G bis **Mi 06:00** nicht fertig + gereviewt + gepusht ist ⇒ Rückfall-Entscheidung beim Nikinger (Start Mi ohne Fix, oder Fenster auf Do/Fr schieben).
+3. **`RestartPreventExitStatus=2`** in der Scheduler-Unit — ja, mit dem Fix.
+4. **Ausführung nach Möglichkeit in OpenCode-Sessions** (Token sparen; Plan §14). Review durch **Claude Code (Opus)** vor dem Lock (T23/AK22-Muster). **Im Fenster keine Ausführer-Sitzung auf dem MiniMax-Key** (§3 der eurofleet-Note) — Block G läuft **vor** Mi 07:30.
+
+### 27.3 Block G — Schritte (jeder Schritt atomar, Tests grün vor dem nächsten)
+
+**Bot-Ritual:** Scheduler ist gestoppt (Hold) — erfüllt. Nur Phase-17-Code; keine Hard Rule berührt (kein Gate/VETO/Sizing, kein LLM-Call, keine Credentials).
+
+| Schritt | Inhalt | Datei(en) | Tests |
+|---|---|---|---|
+| **G-1** Preflight-Netz-Retry | In `SchedulerRunner.preflight()` (`runner.py:270-293`): `broker.connect()` bei `not env.ok` **und** Fehlercode `NETWORK_ERROR` (`env.error` ist ein dict, Fallback `getattr`) bis zu `preflight_net_retry_attempts` mal alle `preflight_net_retry_interval_s` wiederholen, Schlaf über `self._clock.sleep` (injizierbar). Neue `SchedulerConfig`-Felder (`config.py`, neben `backoff_*`): `preflight_net_retry_interval_s: float = 30.0`, `preflight_net_retry_attempts: int = 150` (≈ 75 min: Start 07:30 → letzter Versuch ~08:45 < 09:00). Deterministisch über Versuchszähler, **keine** Uhr-Abfrage. Vor jedem Versuch `self._stop_requested` und `killswitch.is_set(self._kill_path)` prüfen ⇒ bei Treffer `PreflightError("… stop requested/kill switch during preflight network retry")`. Logstufe der Wiederholungen **WARNING** (K5 zählt CRITICALs); nach Erschöpfung die bestehende `PreflightError("broker connect failed: …")`. **Keyring-/DB-Fehler (`preflight_fn`) und jeder andere Envelope-Code bleiben fail-closed ohne Retry.** `config_from_args`/CLI: keine neuen Flags (Pins wie `max_trades`) | `phase8_scheduler/scheduler/runner.py`, `config.py` | `phase8_scheduler/tests/test_runner.py`: (1) `NETWORK_ERROR` ×2 dann ok ⇒ `connect_calls==3`, 2 Schlafaufrufe à 30 s; (2) dauerhaft `NETWORK_ERROR` ⇒ `PreflightError`, `connect_calls==attempts+1`; (3) Code `AUTH_ERROR` ⇒ `connect_calls==1`, kein Schlaf; (4) `request_stop()` während Retry ⇒ `PreflightError`, `executor.run_calls==0`; (5) bestehende `test_preflight_fn_failure_raises_and_never_loops` unverändert grün. Erwartung P8 **+4/5** |
+| **G-2** Unit | `RestartPreventExitStatus=2` in `[Service]` von `phase16_activation/systemd/tradingbot-scheduler.service` (Kommentar: Exit 2 = Preflight fail-closed, ein systemd-Neustart würde nur eine K1-Startzeile kosten). Installieren via `bash scripts/install_units.sh` (holdfest: `disabled` bleibt; **startet nichts**, R7.4). Pin im vorhandenen Unit-Test erweitern (der Executor sucht ihn: `grep -rn "StartLimitBurst" --include=*.py`; existiert keiner, **kein** neuer Test-Zoo — ein Pin im nächstliegenden P16-/Root-Test genügt) | Unit-Datei, `install_units.sh`-Lauf | `bash scripts/install_units.sh --check` exit 0; `systemd-analyze --user verify` (macht der Installer) |
+| **G-3** Start-Skript | `scripts/s2_start.sh` parametrisieren statt kopieren: neue Overrides `S2_PREREG` (Default `…PREREG_S2.md`) und `S2_TIMER_TAG` nicht nötig. **Abbruch statt Weiterlaufen**, wenn nach dem Start `pf != 0` **oder** nicht alle 4 Units `active` sind ⇒ `die`/Exit 1, **kein** Aktiv-Block, **kein** Commit. Neue Units `phase17_testbed/systemd/tradingbot-s3-start.{service,timer}` (Muster s2; `Environment=S2_DAY=2026-11-18 S2_PREREG=…PREREG_S3.md`; `OnCalendar=2026-11-18 07:30:00 Europe/Berlin`, `Persistent=true`). Installation der neuen Timer-Units = Zustandsänderung ⇒ **nur nach Ja des Nikingers**. Der Aktiv-Block-Schreiber bleibt unverändert (Platzhalter-Strings im `-S3`-Dokument identisch halten) | `scripts/s2_start.sh`, 2 neue Unit-Dateien | `tests/test_s2_start.py` (root): + roter Preflight ⇒ Exit 1 ohne Aktiv-Block (Fake-Log mit `preflight failed`); + `S2_PREREG` wird respektiert. Erwartung root **+2** |
+| **G-4** `-S3`-Vorregistrierung | `phase17_testbed/PHASE17_SHAKEDOWN_PREREGISTRATION_S3.md`: Header-Card `status: draft` → `locked` erst nach **T23-Freigabe**; INDEX-Zeile im selben Commit. Inhalt = `-S2` **wörtlich** (Kriterien K1/K2/K5–K12, Report-Befehl, erlaubte Ereignisse, FAIL-Regel) mit: Daten **D1 = Mi 2026-11-18, D2 = Do 2026-11-19** (Fensterende Do 18:00; `--from 2026-11-18 --to 2026-11-19`, Journal-Datei `journal_2026-11-18_to_2026-11-19.txt`); Abschnitt „Supersedes `-S2`“ mit G-B1…G-B4 und dem formalen K1-FAIL (Aktiv-Block der `-S2`-Datei bleibt stehen, `-S3` benennt ihn als nicht gewertet); gepinnte Neuwerte `preflight_net_retry_interval_s=30`, `preflight_net_retry_attempts=150`, Unit `RestartPreventExitStatus=2`; K1-Hinweis: Montagsstarts zählen **nicht** (Zeitstempel-Filter). **Kein Kriterium geändert** (T3/T23). Aktiv-Block-Platzhalter wie in `-S2` | neue Datei + `docs/INDEX.md` | — |
+| **G-5** Sweep | 16 Suites einzeln (Σ-Baseline **2077**, Regel `reference_running_phase_tests`) + `python scripts/check_doc_rotation.py` | — | Σ erwartet ≈ **2077 + 6…7** |
+| **G-6** Review | Claude Code (Opus), Muster AK22, Fokus: (i) Retry greift **nur** bei `NETWORK_ERROR`, Keyring/DB fail-closed; (ii) Stop/Kill im Wartezeitraum; (iii) WARNING statt CRITICAL; (iv) Skript bricht bei rotem Preflight ab, schreibt dann nichts; (v) `-S3` = `-S2` wörtlich bis auf Daten/Werte (`diff`); (vi) kein Code-Pfad, der Retry in der Handelsphase einsetzt | — | Verdikt PASS ⇒ weiter |
+| **G-7** Lock + Push + Start | Nikinger gibt `-S3` frei (T23) → Commit `status: locked` → **Push** (`HEAD == origin/main` inkl. `fc1af6e`, sonst verweigert das Skript den Start) → Timer-Installation (Ja des Nikingers) → Mi 07:30 Start per Timer **oder** von Hand: `--release-hold`, `install_units.sh`, `start`. **`reset-failed` ist nicht mehr nötig** (G-2 Hold + reset schon erfolgt) | — | Day-0-Checks wie `-S2` (Start-Zeile `all_m3`, 0 `preflight failed`, 4 Units `active`, erster `llm_io`-Record nach 09:00) |
+
+### 27.4 Offene Prüfpunkte (nicht gebaut, keine Entscheidung nötig vor Mi)
+
+- **Backoff im Fenster bei Netzausfall:** `runner.py:355-364` — 3 aufeinanderfolgende Zyklen **mit Exception** setzen den sticky KILL `auto:backoff`. Nicht gemessen, ob ein DNS-Ausfall im Zyklus als Exception ankommt oder innerhalb der Datenbeschaffung abgefangen wird (Fallbacks 4-stufig, Phase 13). Prüfung als Read-only-Lesung in G-6 oder danach; ein Befund hier ist eine Nikinger-Entscheidung (Phase 8).
+- **Ehrlichkeit:** G-1 hätte den Mo **nicht** gerettet (Störung ≈ 17 h). Es schützt gegen kurze Aussetzer; die Aufnahme eines Wiederholungsfensters bei langer Störung bleibt Operator-Entscheidung.
+- **Irreführendes Etikett** `full-file-count` in `evaluate_k1` (`autonomy_report.py:819-`): die Zahlen sind zeitstempel-gefiltert, nur der Note-Text ist falsch. Kosmetik, nicht in Block G.
+- **Ruhefenster-Marker `QUIET_WINDOW`** für den 10-Tage-Lauf (vor 28.11.): Spezifikation (§5 Punkt 4b des eurofleet-Auftrags) liegt hier **nicht** vor — vom Nikinger/eurofleet nachzureichen; nichts erfunden.
+
+### 27.5 Stand 2026-11-17 abends (Review-Session, Sonnet 5.5 high, Claude Code)
+
+| Schritt | Stand |
+|---|---|
+| G-1 Preflight-Netz-Retry | ✅ gebaut (Exec-Session #23, OpenCode) — `runner.py:352` `_connect_with_network_retry`, `config.py:155-156`; P8 304 → **308** |
+| G-2 Unit | ✅ Datei geändert (`RestartPreventExitStatus=2`, `…service:38`) + Pin in `tests/test_scheduler_hold.py`; **noch nicht installiert** (`install_units.sh` läuft vor dem Start) |
+| G-3 Start-Skript | ✅ `s2_start.sh` parametrisiert + bricht ab; neue Units `tradingbot-s3-start.{service,timer}` **nicht installiert**; root 147 → **150** (`test_s2_start.py` + Hold-Pin) |
+| G-4 `-S3` | ✅ **Entwurf** `PHASE17_SHAKEDOWN_PREREGISTRATION_S3.md` (`status: draft`), Kriterien wörtlich aus `-S2`, INDEX-Zeile; **`locked` erst mit T23-Freigabe** |
+| G-5 Sweep | ✅ Σ **2084** (2077 + 4 P8 + 3 root), 16/16 grün einzeln gemessen (P1 98 · P2 82 · P3 108 · P4 177 · P5 195 · P6 76 · P7 170 · P8 308 · P9 95 · P10 169 · P12 153 · P13 85 · P14 62 · P15 128 · P16 28 · root 150); `check_doc_rotation` OK |
+| G-6 Review | ✅ **PASS, 0 Blocker** (Diff gelesen: Retry nur `NETWORK_ERROR`, Keyring/DB und andere Codes fail-closed, Stop/Kill im Retry-Pfad, WARNING statt CRITICAL, Skript bricht bei rotem Preflight ab ohne Aktiv-Block; `-S3` vs. `-S2` per `diff`: nur Daten/Quelle/Neuwerte). Hinweise H1–H4 unten |
+| G-7 Lock + Push + Start | ⏳ Nikinger: T23-Freigabe → Commits → Push → Timer-Installation |
+
+**Hinweise (nicht blockierend):**
+- **H1** `RestartPreventExitStatus=2` trifft **auch** den Keyring-Preflight nach einem Reboot: scheitert der Secret-Service-Zugriff beim Autostart, startet systemd nicht mehr neu — der Scheduler steht dann `failed`, bis der Nikinger startet (vorher: bis zu 3 Neustarts). Vom Nikinger so beschlossen; die Unit ordnet bereits `After=graphical-session.target gnome-keyring-daemon.service`.
+- **H2** Die Wartezeit ist **nicht** exakt 75 min: je Versuch kommen ≈ 10 s DNS-Fehlversuch hinzu (07:30:11 → 07:30:21 gemessen) ⇒ 150 × ≈ 40 s ≈ 100 min, letzter Versuch ≈ 09:10. Im `-S3` als „≥ 75 min, bis ≈ 100 min“ gepinnt; der Start-Skript-Check (15 s) sieht ein wartendes Preflight nicht (WARNING statt `preflight failed`) ⇒ Day-0-Check um die Retry-Warnungen ergänzt.
+- **H3** SIGTERM im Wartezeitraum ⇒ `CRITICAL preflight failed` + Exit 2 ⇒ Unit `failed` (kosmetisch, bekannt).
+- **H4** `s2_start.sh --dry-run` schreibt trotzdem in `data/state/s2_start.log` (am 2026-11-17 20:37 beim Review-Lauf; Abbruch am `HEAD == origin/main`-Guard, nichts gestartet).
