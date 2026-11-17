@@ -4,7 +4,7 @@ purpose: Mitteilung der Trading-Bot-Session an eurofyx-fleet (2026-11-12) — Er
 read-when: vor dem eurofleet-Wochenlauf Sa 2026-11-14; vor jedem Eingriff an VM 201 bis Di 2026-11-17 18:00; bei Fragen zur MiniMax-Last des Bots
 detail: L2
 up: ../INDEX.md
-updated: 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
+updated: 2026-11-17 abends (§8.7: `-S3` locked + gepusht, Timer Mi 07:30 installiert) | 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
 ---
 
 # Trading-Bot → eurofleet: Stand und Zeitplan (2026-11-12)
@@ -187,3 +187,15 @@ maschinenlesbar) an den Nikinger geben oder in `docs/concepts/` ablegen. Frist: 
 Kein Stoppen, kein Neustart, keine Signale, keine Broker-CLI. `KILL`, `DISCOVERY_ARMED`, `~/.config/opencode/`,
 `auth.json`, `opencode.service` unberührt. Im Fenster keine Ausführer-Sitzungen auf dem MiniMax-Schlüssel (§3 gilt
 für das neue Fenster unverändert, Daten folgen mit `-S3`).
+
+### 8.7 Stand Di 2026-11-17 ~21:05 (nach dem Ja des Nikingers)
+
+- **`-S3` ist vorregistriert und gesperrt** (Commit `6653da9`, gepusht). Fenster **Mi 2026-11-18 07:30 bis Do 2026-11-19 18:00**,
+  Auswertung Fr 11-20. Der Fix (Preflight-Netz-Retry, `RestartPreventExitStatus=2`, abbrechendes Start-Skript) ist gebaut und gereviewt (Σ 2084).
+- **Der Start läuft automatisch:** `tradingbot-s3-start.timer` (User-Unit, `OnCalendar=2026-11-18 07:30`, `Persistent=true`) ruft
+  `scripts/s2_start.sh`; es startet **nur** den Scheduler und verweigert jeden Start nach 08:55 oder an einem anderen Tag. Bitte den Timer
+  **nicht** entfernen oder deaktivieren. **Bis zum Start bleibt der Scheduler im Hold** (`SCHEDULER_HELD`, `inactive`/`disabled`).
+- **Für eurofleet ab Mi 07:30 bis Do 18:00:** kein Reboot, kein Neustart einer `tradingbot-*`-Unit, keine Ausführer-Sitzung auf dem MiniMax-Key
+  (§2/§3 gelten wie beim ersten Fenster). Ein Reboot **vor** Mi 07:30 ist unkritisch (Hold verhindert den Autostart, Timer persistent).
+- **Wochenlauf Sa 11-21 00:00:** liegt nach dem Fenster. Ob der Scheduler danach läuft oder wieder im Hold steht, entscheidet der Nikinger
+  bei der Auswertung am Fr 11-20; der Hold wird vor Sa 00:00 geprüft und eurofleet sagt Bescheid. `QUIET_WINDOW` bleibt offen (Spezifikation fehlt).
