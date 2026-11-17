@@ -75,6 +75,16 @@ class SchedulerConfig:
             the day; three in a row is structural — auth/keyring/DB).
         backoff_base_s / backoff_cap_s: exponential backoff schedule on cycle
             exceptions — ``min(base · 2^(n-1), cap)``.
+        preflight_net_retry_interval_s / preflight_net_retry_attempts: the
+            **startup network retry** (Phase 17 G-1, Plan §27). If the broker
+            connect in the preflight fails with the envelope code ``NETWORK_ERROR``
+            (DNS/timeout/connection refused), the runner retries the connect every
+            ``preflight_net_retry_interval_s`` seconds, at most
+            ``preflight_net_retry_attempts`` times **after** the first attempt.
+            Defaults 30 s × 150 ≈ 75 min (a 07:30 start's last attempt lands ≈ 08:45,
+            before the 09:00 open). **Every other envelope code and every keyring/DB
+            error stays fail-closed without a retry** — only a transport failure is
+            worth waiting out. Determined by an attempt counter (no clock query).
 
     Budget (consumed by ``budget.py``):
         daily_token_budget: per-day LLM token budget over the reused 8-field
@@ -135,6 +145,15 @@ class SchedulerConfig:
     max_consecutive_failures: int = 3      # operator-confirmed v1
     backoff_base_s: float = 30.0
     backoff_cap_s: float = 600.0
+    # Phase 17 G-1 (Plan §27 G-1): the startup network retry. Only the envelope code
+    # ``NETWORK_ERROR`` is retried (a DNS/timeout/connection failure is transient by
+    # nature); every other code — and every keyring/DB error of the preflight_fn —
+    # stays fail-closed without a retry. 150 attempts × 30 s ≈ 75 min: a 07:30 start
+    # makes its last attempt ≈ 08:45, i.e. before the 09:00 open. The retry waits on
+    # the injected clock (never a real sleep in tests) and is bounded by an attempt
+    # counter — no clock query, so it stays deterministic.
+    preflight_net_retry_interval_s: float = 30.0
+    preflight_net_retry_attempts: int = 150
 
     # --- budget ---
     daily_token_budget: int | None = 300_000  # Phase 16 C3 (2026-09-05): raised from 200k — exhausted daily at ~15:48; None ⇒ explicitly disabled (WARNING in budget.py)

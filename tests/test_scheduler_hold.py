@@ -18,6 +18,11 @@ as subprocesses (root ``tests/`` harness, same pattern as
 temporary ``HOME`` — no systemd, no network, no touch of the live
 ``data/state`` directory (``TRADINGBOT_HOLD_FILE`` points the marker at a tmp
 path).
+
+A third case lives here because it is the same file: the **tracked scheduler
+unit** must carry ``RestartPreventExitStatus=2`` (Phase 17 G-2, Plan §27) — a
+fail-closed preflight exit must not be restarted by systemd, because every
+restart writes another ``starting scheduler daemon`` line (K1 counts them).
 """
 
 from __future__ import annotations
@@ -255,3 +260,22 @@ def test_restart_start_would_start_scheduler_without_hold(env: dict[str, str]) -
     assert any(
         "would nohup" in line and "run_scheduler.sh" in line for line in result.stderr.splitlines()
     ), result.stderr
+
+
+# ── Scheduler-Unit (Phase 17 G-2) ─────────────────────────────────────────────
+
+
+def test_scheduler_unit_prevents_the_systemd_restart_on_a_preflight_exit_2() -> None:
+    """G-2 (Plan §27 G-2): the tracked scheduler unit carries ``RestartPreventExitStatus=2``.
+
+    Exit 2 is the fail-closed preflight exit (``phase8_scheduler/scheduler/run.py``): the
+    broker connect / keyring / DB was unverifiable, so the daemon never trades. A systemd
+    restart would not repair that state — it would only write another
+    ``starting scheduler daemon`` line, and K1 counts the starts (≤ 2/day). The key belongs
+    to ``[Service]`` (a ``[Unit]`` placement would be ignored by systemd).
+    """
+    unit = REPO_ROOT / "phase16_activation" / "systemd" / "tradingbot-scheduler.service"
+    text = unit.read_text(encoding="utf-8")
+    service_section = text.split("[Service]", 1)[1]
+    assert "RestartPreventExitStatus=2" in service_section
+    assert "RestartPreventExitStatus" not in text.split("[Service]", 1)[0]

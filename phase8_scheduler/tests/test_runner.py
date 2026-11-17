@@ -116,6 +116,39 @@ class _FakeBroker:
         return _Env(True)
 
 
+class _FakeNetworkErrorBroker:
+    """Duck-typed broker whose ``connect()`` fails with an **error envelope** (Phase 17 G-1).
+
+    Mirrors the real Phase-1 shape: ``Envelope.error`` is a **dict**
+    ``{"code", "message", "retryable"}`` (``broker_wrapper/envelope.py``) — the runner reads
+    the code from it (``runner._envelope_error_code``). ``failures`` = how many of the first
+    connects fail; after that the connect succeeds. ``code`` lets a test pin the
+    *other* error codes (e.g. ``AUTH_ERROR`` ⇒ fail-closed, no retry).
+    """
+
+    def __init__(self, *, failures: int, code: str = "NETWORK_ERROR") -> None:
+        self._failures = failures
+        self._code = code
+        self.connect_calls = 0
+        self.disconnect_calls = 0
+        self._connected = False
+
+    def is_connected(self) -> bool:
+        return self._connected
+
+    def connect(self) -> _Env:
+        self.connect_calls += 1
+        if self.connect_calls <= self._failures:
+            return _Env(False, {"code": self._code, "message": "boom", "retryable": True})
+        self._connected = True
+        return _Env(True)
+
+    def disconnect(self) -> _Env:
+        self.disconnect_calls += 1
+        self._connected = False
+        return _Env(True)
+
+
 class _FakeExecutor:
     """Duck-typed Phase-5 executor: bare ``run()``; optionally raises on given (1-indexed) calls."""
 
@@ -942,6 +975,109 @@ def test_preflight_pass_enters_loop(tmp_path) -> None:
     )
     runner.run()  # must not raise
     assert ex.run_calls == 1
+
+
+# --- Phase 17 G-1: the preflight network retry (Plan §27 G-1) ----------------
+
+
+def test_preflight_retries_a_network_error_until_the_connect_succeeds(tmp_path) -> None:
+    """G-1: ``NETWORK_ERROR`` twice, then ok ⇒ 3 connects and 2 waits of the interval (30 s).
+
+    The retry is the fix for the 2026-11-16 DNS outage (Plan §27 G-B1): the preflight used to
+    connect **once**, so a transient transport failure killed the start (exit 2) and only
+    systemd's restart brought the daemon back — one K1 start line per attempt.
+    """
+    cfg = _config(tmp_path)
+    broker = _FakeNetworkErrorBroker(failures=2)
+    runner, sleep, _store, _cfg = _make_runner(
+        tmp_path, times=[_WINDOW_T], config=cfg, broker=broker, max_iterations=1
+    )
+
+    runner.preflight()
+
+    assert broker.connect_calls == 3
+    assert sleep.sleeps == [cfg.preflight_net_retry_interval_s] * 2
+    # The shipped defaults (the -S3 prereg pins them): 30 s × 150 ≈ 75 min, so a 07:30 start
+    # makes its last attempt ≈ 08:45 — before the 09:00 open.
+    assert cfg.preflight_net_retry_interval_s == 30.0
+    assert cfg.preflight_net_retry_attempts == 150
+
+
+def test_preflight_gives_up_after_the_configured_number_of_attempts(tmp_path) -> None:
+    """G-1: a permanent ``NETWORK_ERROR`` ⇒ ``PreflightError`` after ``attempts + 1`` connects.
+
+    The counter is the bound (no clock query): the first attempt plus
+    ``preflight_net_retry_attempts`` retries, each preceded by one interval wait.
+    """
+    cfg = _config(tmp_path, preflight_net_retry_attempts=3)
+    broker = _FakeNetworkErrorBroker(failures=99)
+    ex = _FakeExecutor()
+    runner, sleep, _store, _cfg = _make_runner(
+        tmp_path, times=[_WINDOW_T], config=cfg, broker=broker, executor=ex, max_iterations=1
+    )
+
+    with pytest.raises(PreflightError):
+        runner.run()
+
+    assert broker.connect_calls == cfg.preflight_net_retry_attempts + 1
+    assert sleep.sleeps == [cfg.preflight_net_retry_interval_s] * cfg.preflight_net_retry_attempts
+    assert ex.run_calls == 0  # never traded
+
+
+def test_preflight_does_not_retry_other_error_codes(tmp_path) -> None:
+    """G-1: only ``NETWORK_ERROR`` is retried — an ``AUTH_ERROR`` is fail-closed at once.
+
+    An unverifiable credential is not a thing you wait out: one connect, no wait, fail-closed.
+    """
+    cfg = _config(tmp_path)
+    broker = _FakeNetworkErrorBroker(failures=99, code="AUTH_ERROR")
+    ex = _FakeExecutor()
+    runner, sleep, _store, _cfg = _make_runner(
+        tmp_path, times=[_WINDOW_T], config=cfg, broker=broker, executor=ex, max_iterations=1
+    )
+
+    with pytest.raises(PreflightError):
+        runner.run()
+
+    assert broker.connect_calls == 1
+    assert sleep.sleeps == []
+    assert ex.run_calls == 0
+
+
+def test_preflight_network_retry_is_interruptible_by_stop_and_kill_switch(tmp_path) -> None:
+    """G-1: the waiting period ends on a stop request or a set kill-switch — and never trades.
+
+    Both guards live **in the retry path** (not before the first connect): a stop that arrives
+    while the broker is healthy must still end in the loop's normal graceful shutdown.
+    """
+    # (a) graceful stop (SIGTERM/SIGINT → request_stop) during the wait
+    broker = _FakeNetworkErrorBroker(failures=99)
+    ex = _FakeExecutor()
+    runner, sleep, _store, _cfg = _make_runner(
+        tmp_path, times=[_WINDOW_T], broker=broker, executor=ex, max_iterations=1
+    )
+    runner.request_stop()
+
+    with pytest.raises(PreflightError) as stop_exc:
+        runner.run()
+    assert "stop requested" in str(stop_exc.value)
+    assert sleep.sleeps == []  # the stop ends the wait before the first sleep
+    assert ex.run_calls == 0
+
+    # (b) the sticky kill-switch file during the wait
+    cfg = _config(tmp_path)
+    killswitch.set_kill(cfg.kill_path, "manual:test")
+    broker2 = _FakeNetworkErrorBroker(failures=99)
+    ex2 = _FakeExecutor()
+    runner2, sleep2, _store2, _cfg2 = _make_runner(
+        tmp_path, times=[_WINDOW_T], config=cfg, broker=broker2, executor=ex2, max_iterations=1
+    )
+
+    with pytest.raises(PreflightError) as kill_exc:
+        runner2.run()
+    assert "kill switch" in str(kill_exc.value)
+    assert sleep2.sleeps == []
+    assert ex2.run_calls == 0
 
 
 # --- reconcile throttle ----------------------------------------------------

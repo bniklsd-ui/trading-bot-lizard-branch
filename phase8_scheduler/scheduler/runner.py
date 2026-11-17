@@ -94,6 +94,26 @@ Concept↔code reconciliations (dated 2026-06-28, code = source of truth):
    in the first place, so there is nothing to log for it beyond ``state.last_no_trade_reason``
    (already recorded). Purely additive: no observability call ⇒ the WINDOW branch's trading logic
    is byte-for-byte the same as before Step 0.
+
+10. **Phase 17 G-1 (Plan §27) — the preflight retries a ``NETWORK_ERROR``, nothing else.**
+    Measured on 2026-11-16 (Plan §27 G-B1): the daemon's preflight called ``broker.connect()``
+    **once**; a DNS outage therefore killed the start immediately (exit 2) and only systemd's
+    ``Restart=on-failure`` brought the daemon back — and every restart wrote another
+    ``starting scheduler daemon`` line, i.e. one K1 start per attempt. The retry is now **inside**
+    the preflight: while the envelope carries the code ``NETWORK_ERROR`` (transport failure —
+    DNS/timeout/refused), the connect is repeated every ``preflight_net_retry_interval_s``
+    seconds, at most ``preflight_net_retry_attempts`` times after the first attempt
+    (``SchedulerConfig``). Three deliberate boundaries:
+    - **Only ``NETWORK_ERROR``** — every other envelope code (auth, insufficient funds, protocol)
+      and every keyring/DB error of the injected ``preflight_fn`` stays **fail-closed without a
+      retry** (an unverifiable credential is not a thing you wait out).
+    - **The waiting period is interruptible** — before every retry the runner checks
+      ``self._stop_requested`` (SIGTERM/SIGINT) and the kill-switch file; a hit ends the wait
+      with a :class:`~scheduler.exceptions.PreflightError` instead of a trade. The check sits in
+      the **retry** path, not before the first connect: a stop that arrives while the broker is
+      healthy must still end in the normal graceful shutdown of the loop, not in a preflight error.
+    - **The retries log ``warning``**, never ``critical`` — K5 counts CRITICALs, and a waiting
+      start is not a defect of the bot.
 """
 
 from __future__ import annotations
@@ -113,6 +133,28 @@ from scheduler.safety import AutoConfirm
 from scheduler.state import SchedulerState, StateStore
 
 logger = logging.getLogger("scheduler.runner")
+
+# The envelope code that marks a **transport** failure (DNS/timeout/refused) — the only
+# preflight failure worth waiting out (Phase 17 G-1, Plan §27).
+_NETWORK_ERROR_CODE = "NETWORK_ERROR"
+
+
+def _envelope_error_code(env: Any) -> str | None:
+    """The error code of a broker envelope, or ``None`` if it carries none.
+
+    The real Phase-1 :class:`~broker_wrapper.envelope.Envelope` holds ``error`` as a **dict**
+    (``{"code", "message", "retryable"}``); the ``getattr`` fallback covers an object-shaped
+    error. Anything else (e.g. a plain string message) has no code — and therefore is **not**
+    a network error (fail-closed without a retry).
+    """
+    err = getattr(env, "error", None)
+    if err is None:
+        return None
+    if isinstance(err, dict):
+        code = err.get("code")
+    else:
+        code = getattr(err, "code", None)
+    return code if isinstance(code, str) else None
 
 
 class _EnvelopeLike(Protocol):
@@ -281,6 +323,12 @@ class SchedulerRunner:
         Secret-Service reachable + DB & migrations present, wiring-built) and ``broker.connect()``.
         On any failure the daemon exits cleanly **without attempting any trade** — it must never
         trade on an unverified credential / DB path. Called once at the top of :meth:`run`.
+
+        **Network retry (Phase 17 G-1, Plan §27):** a connect that fails with the envelope code
+        ``NETWORK_ERROR`` (DNS/timeout/refused) is **retried** — every
+        ``preflight_net_retry_interval_s`` seconds, at most ``preflight_net_retry_attempts`` times
+        after the first attempt. Every other envelope code and every keyring/DB error of the
+        ``preflight_fn`` stays fail-closed **without** a retry.
         """
         try:
             self._preflight_fn()
@@ -288,6 +336,8 @@ class SchedulerRunner:
             raise PreflightError(f"preflight check failed: {exc}") from exc
 
         env = self._broker.connect()
+        env = self._connect_with_network_retry(env)
+
         if not env.ok:  # Envelope is a dataclass (.ok / .error), NOT a mapping — see _EnvelopeLike
             raise PreflightError(f"broker connect failed: {env.error}")
 
@@ -298,6 +348,47 @@ class SchedulerRunner:
         # but does not block the daemon — the recorder is a measurement arm,
         # not a safety input.
         self._start_bar_stream()
+
+    def _connect_with_network_retry(self, env: Any) -> Any:
+        """Retry the broker connect while the envelope carries ``NETWORK_ERROR`` (Phase 17 G-1).
+
+        Args:
+            env: the envelope of the **first** ``broker.connect()`` attempt.
+
+        Returns:
+            The envelope of the last attempt — ok (the daemon may start) or still failing
+            (the caller raises the fail-closed :class:`PreflightError`).
+
+        The wait is **interruptible**: before every retry the runner checks the graceful-stop
+        flag (SIGTERM/SIGINT) and the kill-switch file; a hit ends the wait with a
+        ``PreflightError`` instead of a trade. The check lives in the retry path on purpose —
+        a stop that arrives while the broker is healthy must still end in the loop's normal
+        graceful shutdown, not in a preflight error.
+
+        The retry logs ``warning`` (never ``critical`` — K5 counts CRITICALs, and a waiting
+        start is not a defect) and is bounded by an **attempt counter**, never by a clock query.
+        """
+        attempts = self._config.preflight_net_retry_attempts
+        interval = self._config.preflight_net_retry_interval_s
+        retry = 0
+
+        while (not env.ok) and _envelope_error_code(env) == _NETWORK_ERROR_CODE and retry < attempts:
+            retry += 1
+            if self._stop_requested:
+                raise PreflightError("stop requested during preflight network retry")
+            if killswitch.is_set(self._kill_path):
+                raise PreflightError("kill switch during preflight network retry")
+            logger.warning(
+                "preflight: broker connect failed with %s — retry %d/%d in %.0fs.",
+                _NETWORK_ERROR_CODE,
+                retry,
+                attempts,
+                interval,
+            )
+            self._clock.sleep(interval)
+            env = self._broker.connect()
+
+        return env
 
     # --- graceful stop -----------------------------------------------------
 
