@@ -199,11 +199,11 @@ vier Units `active`.
 
 | Feld | Wert | Quelle |
 |---|---|---|
-| **Start** | *(einzutragen)* | `data/state/run_scheduler.log`, Zeile `starting scheduler daemon (…, llm_profile=all_m3)` |
+| **Start** | **2026-11-18 07:30:03,138 Europe/Berlin** — `starting scheduler daemon (account=demo, max_trades=5, daily_loss_cap=1800.0, cycle=5min, llm_profile=all_m3).` (automatischer Start, `tradingbot-s3-start.timer`) | `data/state/run_scheduler.log`, Zeile `starting scheduler daemon (…, llm_profile=all_m3)` |
 | **D1 / D2** | Mi 2026-11-18 / Do 2026-11-19 | Berlin-Kalender |
-| **HEAD-Commit beim Start** | *(einzutragen)* | `git log -1` |
-| **Offene Position bei Start** | *(einzutragen)* | `execution_state.json` + `trade_outcomes` (OPEN) |
-| **Re-Adoption-Probe** | *(einzutragen: anwendbar ja/nein)* | (a) oben |
+| **HEAD-Commit beim Start** | **`76c9ab4`** (== origin/main, im Pre-flight geprüft) | `git log -1` |
+| **Offene Position bei Start** | **0** (`trade_outcomes` OPEN) · **0** (`execution_state.json` OPEN/PENDING) | `execution_state.json` + `trade_outcomes` (OPEN) |
+| **Re-Adoption-Probe** | nicht anwendbar (keine offene Position beim Start) | (a) oben |
 | **Vorregistriert** | Exec-Session #23 / Review (2026-11-17) — **Freigabe: Nikinger (T23), 2026-11-17**; Fix-Commit G-1…G-3 `b3a0e40` (Docs `a3b49ca`); Lock = der Commit, der `status: locked` setzt (`git log -1 -- phase17_testbed/PHASE17_SHAKEDOWN_PREREGISTRATION_S3.md` vor dem Start) | `git log` |
 
 ## Was diese Vorregistrierung **nicht** prüft
