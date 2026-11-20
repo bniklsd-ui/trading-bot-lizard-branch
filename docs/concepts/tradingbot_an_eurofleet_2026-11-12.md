@@ -299,8 +299,10 @@ für das neue Fenster unverändert, Daten folgen mit `-S3`).
 - `-S3` **PASS** (2026-11-20). Die Vorregistrierung des 10-Tage-Laufs liegt als **Entwurf** vor
   (`status: draft`); drei Entscheidungen des Nikingers fehlen noch (K6-Einheit, Modell M3 vs.
   M3.1-Flash, Startdatum — Empfehlungen: **Call-Quote**, **M3 bleibt**, **Mo 23.11.**).
-- `tradingbot-e3-deploy.service` steht weiter auf `failed` (bekannt, kein Effekt auf den Bot). Wird
-  nach dem Lauf aufgeräumt.
+- `tradingbot-e3-deploy` ist **aufgeräumt** (2026-11-20): der Timer des E-3-One-Shots vom 09.11. ist
+  `disabled` (er darf nach einem Reboot nicht mehr anlaufen), der Service steht `inactive (dead)` statt
+  `failed` ⇒ **der Health-Check der VM ist nicht mehr rot.** Die vier Bot-Units wurden dabei **nicht**
+  angefasst (`install_units.sh --check` exit 0, Scheduler im Hold).
 - Die drei Themen aus §5 (lokale Aktiv-Block-Commits pushen lassen · OPEN gegen OPEN+PENDING ·
   Backup/Log-Rotation/Push-Alarm) sind **nach** dem Lauf dran — sie stehen in diesem Repo nirgends,
   sie werden hier nur weitergereicht.

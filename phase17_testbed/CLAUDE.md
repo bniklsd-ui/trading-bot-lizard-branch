@@ -175,7 +175,7 @@ echo "root | $($PY -m pytest tests/ -q -p no:cacheprovider 2>&1 | tail -1)"
 | **G — Fix-Step (Block G, Plan §27)** | 🔄 **G-1/G-2/G-3 gebaut ✅** (Exec-Session #23, 2026-11-17, OpenCode/MiniMax-M3; Σ 2077 → **2084**, 16/16 grün): **G-1** Preflight-Netz-Retry in `scheduler/runner.py` (nur Envelope-Code `NETWORK_ERROR`, 30 s × 150 Versuche, **WARNING**, Stop/Kill im Wartezeitraum ⇒ `PreflightError`; `SchedulerConfig.preflight_net_retry_interval_s`/`_attempts`, **keine** CLI-Flags) · **G-2** `RestartPreventExitStatus=2` in der Scheduler-Unit (P16-Datei, installiert, holdfest — `--check` exit 0) · **G-3** `scripts/s2_start.sh` parametrisiert (`S2_PREREG`) + **Abbruch** (exit 1, kein Aktiv-Block, kein Commit) bei rotem Preflight oder inaktiver Unit + 2 neue `-S3`-Units (**nicht installiert** — Zustandsänderung ⇒ Ja des Nikingers). **2 Abweichungen vom Plan** (siehe Session-Block): 2 Root-Tests waren schon auf `main` rot (Prereg-Platzhalter am 11-16 verbraucht) ⇒ Test-Fixture nutzt jetzt eine synthetische Vorlage; Timer-Name im Aktiv-Block aus dem Prereg-Tag abgeleitet. **Offen: G-4** (`-S3`-Vorregistrierung, Claude Code) · **G-6** (Review Claude Code/Opus, Muster AK22) · **G-7** (Lock + Push + Timer-Installation + Start Mi 07:30) |
 | **E-4 Shakedown `-S3`** | ✅ **PASS** (2026-11-20, Auswertungs-Session #24): Fenster Mi 11-18 / Do 11-19, `--prereg v5` ⇒ **Exit 0**, `overall_verdict: PASS`, K1/K2/K5/K6/K7/K8/K9/K10/K11/K12 PASS, K3/K4 nur berichtet (9 CLOSED, 2/2 Heartbeat-Tage). **Ende = Auto-Backoff-Trip** (DNS 20:31:49–20:33:35 ⇒ sticky KILL `auto:backoff` ⇒ Exit 0), **kein** Operator-Stopp ⇒ 5 CRITICALs ⇒ K5 exakt auf der Schwelle. **Befunde B1–B6** (Betrieb über Fensterende · Netzausfall im Zyklus ⇒ Trip (Plan §27.4 gemessen) · 2 LLM-ReadTimeouts · K1-Etikett · G-1 ungetestet · Ausführer-Sitzung nicht prüfbar). **Offizieller Report-Lauf in `data/reports/` steht aus** (Operator-Schritt) |
 | **E-5 Auswertung + Prereg v5** | 🔄 **Entwurf geschrieben** (2026-11-20): [`PHASE17_AUTONOMY_PREREGISTRATION_v5.md`](./PHASE17_AUTONOMY_PREREGISTRATION_v5.md) — 10 Handelstage **Mo 23.11.–Fr 04.12.2026**, K1–K12 (K3/K4 **bewertend**), **K6b** (D-2-Empfehlung (c): ≤ 200 Abo-Calls/Tag, ≤ 800 000 Abo-Tokens/Tag), `QUIET_WINDOW`-Spezifikation + Werte, KILL-/Backoff-Prozedur, P16-Vorabaufgaben (K6b-Evaluator + `--prereg v6`). **3 Entscheidungen offen** (Nikinger): **D-2** (K6-Einheit) · **Modell** (M3 vs. M3.1-Flash — Empfehlung M3) · **Startdatum** (Empfehlung Mo 23.11. 07:30). `status: draft` ⇒ **T23-Freigabe + Review + Push fehlen** |
-| **E-6 Closeout** | ⏸ **offen** — wartet auf den 10-Tage-Lauf (Auswertung Sa 05.12.): `PHASE17_CLOSEOUT_HANDOVER.md` · Aufräumen `tradingbot-e3-deploy` (Service `failed` + Timer enabled ⇒ reset-failed + Timer disable) · Statuspflege. **Nicht** vorfrühlich: ein Closeout vor dem 10-Tage-Lauf würde die laufende Phase falsch abschließen |
+| **E-6 Closeout** | 🔄 **Teilschritt erledigt** (2026-11-20): `tradingbot-e3-deploy` aufgeräumt (Timer `disabled`, Service `inactive` statt `failed` ⇒ VM-Health-Check grün; vier Bot-Units unberührt, `install_units.sh --check` exit 0). **Offen** und **nach** dem 10-Tage-Lauf: `PHASE17_CLOSEOUT_HANDOVER.md` · Statuspflege. **Nicht** vorfrühlich: ein vollständiger Closeout vor dem 10-Tage-Lauf würde die laufende Phase falsch abschließen |
 
 ## Forward-Agenda (zwischen den Blöcken B-5..B-10 und C)
 
@@ -531,6 +531,7 @@ mehr; am Fr noch 5 Trades, IDs 62–66) und starb dann **von selbst**:
 | 4 | `docs/concepts/phase17_testbed_plan.md` | **§28** (Nachtrag 2026-11-20): `-S3` PASS, Befunde B1–B6, D-2-/Modell-/Startdatum-Entscheidungen mit Messgrundlage, E-5 abgeschlossen, E-6 offen |
 | 5 | `docs/INDEX.md` | Zeile für `PHASE17_AUTONOMY_PREREGISTRATION_v5.md`; Zeile der eurofleet-Mitteilung nachgezogen; Phasenkopf-Zeile nachgezogen |
 | 6 | `CLAUDE.md` (root) | Phase-17-Zeile minimal nachgezogen (Blöcke E-4/E-5, `-S3` PASS, v5-Entwurf, E-6 offen) |
+| 7 | **Betrieb (E-6-Teilschritt)** | **`tradingbot-e3-deploy` aufgeräumt:** `systemctl --user disable tradingbot-e3-deploy.timer` (der E-3-One-Shot vom 09.11. ist verbraucht ⇒ er darf nach einem Reboot nicht mehr anlaufen) · `systemctl --user reset-failed tradingbot-e3-deploy.service` (der Service steht jetzt auf `inactive (dead)`, **nicht** `failed` ⇒ der Health-Check der VM ist nicht mehr rot). **Die vier Bot-Units wurden nicht angefasst** — `install_units.sh --check` exit 0 (Scheduler `disabled`/`inactive` + Hold aktiv, Recorder/Discovery/WebUI `enabled`/`active`). Der **`tradingbot-s3-start.timer`** (One-Shot vom 18.11., ebenfalls verbraucht) wurde **nicht** angefasst — kein Auftrag dafür; er feuert ohnehin nicht erneut |
 
 ### Next
 
@@ -553,9 +554,9 @@ mehr; am Fr noch 5 Trades, IDs 62–66) und starb dann **von selbst**:
   uncommitteten Änderungen. **Ich pushe nicht ohne ausdrückliche Freigabe.**
 - **`data/state/KILL` (sticky, `auto:backoff`) liegt** — bewusst **nicht** angefasst. Ohne Löschen
   startet der Scheduler nicht (er stoppt im ersten Zyklus mit „kill switch set: auto:backoff").
-- **`tradingbot-e3-deploy.service` steht `failed`** (Health-Check rot), `tradingbot-e3-deploy.timer`
-  enabled ohne nächsten Termin. Aufräumen (reset-failed + Timer disable) ist **E-6** und wartet auf
-  das Ende des Laufs — jetzt would es den Health-Check verfälschen, während der Bot läuft.
+- **`tradingbot-e3-deploy` ist aufgeräumt** (E-6-Teilschritt): Timer `disabled`, Service `inactive`
+  (nicht mehr `failed`) ⇒ der Health-Check der VM ist grün. **Der Rest von E-6** (Handover, Statuspflege)
+  bleibt **nach** dem 10-Tage-Lauf offen — ein Closeout jetzt würde die laufende Phase abschließen.
 - **Drei Entscheidungen liegen beim Nikinger** (D-2, Modell, Startdatum). Ohne sie bleibt `v5` Entwurf
   — die Datei wird **nicht** gelockt und nicht committet als `locked`.
 - **`QUIET_WINDOW`:** die Spezifikation kam vom Nikinger am 2026-11-20; die Datei selbst wird erst
