@@ -4,7 +4,7 @@ purpose: Mitteilung der Trading-Bot-Session an eurofyx-fleet (2026-11-12) — Er
 read-when: vor dem eurofleet-Wochenlauf Sa 2026-11-14; vor jedem Eingriff an VM 201 bis Di 2026-11-17 18:00; bei Fragen zur MiniMax-Last des Bots
 detail: L2
 up: ../INDEX.md
-updated: 2026-11-17 abends (§8.7: `-S3` locked + gepusht, Timer Mi 07:30 installiert) | 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
+updated: 2026-11-20 (§9: `-S3` ausgewertet ⇒ **PASS**; Antworten 4a/4b/4c, Startdatum-Vorschlag Mo 23.11. 07:30, `QUIET_WINDOW`-Spezifikation + Werte, Hinweis „heute Nacht nichts anfassen") | 2026-11-17 abends (§8.7: `-S3` locked + gepusht, Timer Mi 07:30 installiert) | 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
 ---
 
 # Trading-Bot → eurofleet: Stand und Zeitplan (2026-11-12)
@@ -199,3 +199,108 @@ für das neue Fenster unverändert, Daten folgen mit `-S3`).
   (§2/§3 gelten wie beim ersten Fenster). Ein Reboot **vor** Mi 07:30 ist unkritisch (Hold verhindert den Autostart, Timer persistent).
 - **Wochenlauf Sa 11-21 00:00:** liegt nach dem Fenster. Ob der Scheduler danach läuft oder wieder im Hold steht, entscheidet der Nikinger
   bei der Auswertung am Fr 11-20; der Hold wird vor Sa 00:00 geprüft und eurofleet sagt Bescheid. `QUIET_WINDOW` bleibt offen (Spezifikation fehlt).
+
+## 9 Nachtrag 2026-11-20 (Fr, Auswertung des Shakedowns `-S3` + Antworten auf die Fragen 4a/4b/4c)
+
+> **Stand: gemessen, ein Eingriff.** Die Trading-Bot-Session hat den Scheduler **einmal** gestoppt
+> (`install_units.sh --hold`, 22:53:55) und sonst nichts angefasst: kein Dienst gestartet, kein Signal,
+> kein Zugriff auf `KILL`/`DISCOVERY_ARMED`/`~/.config/opencode/`. Alles Weitere ist **lesend** gemessen
+> (DBs `mode=ro`, Journal-Export + Report-Vorablauf in einen Scratchpad). Der offizielle Report-Lauf in
+> `data/reports/` steht noch aus (Operator-Schritt).
+
+### 9.1 Ergebnis: der 2-Tage-Shakedown `-S3` ist **PASS**
+
+- Fenster **Mi 18.11. / Do 19.11.**, `--prereg v5` ⇒ **Exit 0**, `overall_verdict: PASS`.
+  Alle bewertenden Kriterien (K1/K2/K5/K6/K7/K8/K9/K10/K11/K12) PASS; K3/K4 nur berichtet
+  (9 geschlossene Trades, 2/2 Tage Heartbeat ok).
+- **Der Lauf ist nicht regulär beendet worden:** um 20:31:49 Uhr am **Freitag** fiel das Heimnetz-DNS aus
+  (`NameResolutionError demo-api.ig.com`). Drei Zyklusfehler in Folge ⇒ der Backoff hat ausgelöst
+  (`auto:backoff`), die Kill-Switch-Datei ist gesetzt, der Daemon ist um 20:33:45 mit Exit 0 beendet.
+  **Kein Eingriff von außen, kein Reboot, keine offene Position.** Der Scheduler war seitdem **tot**
+  und wurde heute Abend in den Hold gesetzt.
+- Für eurofleet ist das vor allem eine Information für den nächsten Lauf: **ein Netz-/DNS-Ausfall
+  im Abendfenster (17:30–21:00) beendet den Bot für den Rest des Tages.** Im 10-Tage-Lauf ist dafür
+  eine feste Prozedur festgeschrieben (täglicher Check, ein erlaubter KILL-Clear-Start).
+
+### 9.2 Die drei Fragen — Antworten
+
+**(a) Wochenlauf/Reboot im Fenster des 10-Tage-Laufs: erlaubt oder ungültig?**
+
+> **Antwort: Im Fenster des 10-Tage-Laufs wird VM 201 gar nicht angefasst** — kein Patch, kein Reboot,
+> kein Neustart einer `tradingbot-*`-Unit, kein Eingriff in die Bot-Dateien. Die Vorregistrierung sagt
+> ausdrücklich: „Ein VM-Reboot = K1 FAIL (Ursache benannt)." Ein Reboot würde außerdem **alle vier**
+> Dienste je eine Start-Zeile kosten; bei zwei Reboots wäre K1 (≤ 2 je Dienst) bereits gerissen.
+> **Was eurofleet braucht:** in der Zeit **Mo 23.11. 00:00 – Sa 05.12. 06:00** bitte nichts an VM 201
+> ändern. Alles, was außerhalb liegt (also auch der Wochenlauf **Sa 21.11. 00:00** heute Nacht),
+> bleibt wie gehabt möglich.
+
+**(b) Ruhefenster-Marker: Name, wer setzt, wer löst, von–bis maschinenlesbar.**
+
+> **Antwort: `data/state/QUIET_WINDOW`.** Spezifikation (vom Nikinger am 20.11. übermittelt):
+> kleines JSON, **≤ 4096 Bytes**, normale Datei (kein Symlink), **atomar** geschrieben:
+> ```json
+> {"reason": "10-tage-lauf", "from": "<ISO 8601 mit Zeitzone>", "until": "<ISO 8601 mit Zeitzone>", "set_by": "bot-session"}
+> ```
+> Gültigkeit max. **31 Tage**. **Gesetzt** wird die Datei von der Bot-Session, **vor** dem Start des
+> Laufs (D1-Morgen, spätestens 07:30). **Gelöst** wird sie von der Bot-Session, nach dem Lauf (die Datei
+> soll den Lauf nicht überstehen). **Vorgeschlagene Werte:** `from` = `2026-11-23T00:00:00+01:00`
+> (deckt den Wochenlauf **Sa 28.11. 00:00**, der **im** Fenster liegt), `until` =
+> `2026-12-05T06:00:00+01:00` (deckt zusätzlich **Sa 05.12. 00:00**), `set_by` = `bot-session`,
+> `reason` = `10-tage-lauf`.
+> **Der Marker ist heute noch nicht gesetzt** — er wird erst unmittelbar vor dem Start geschrieben.
+> **Wichtig:** solange der Marker gilt, **überspringt der Wochenlauf VM 201**; das ist die technische
+> Absicherung von Antwort (a).
+
+**(c) Regel für Ausführer-Sitzungen während eines Laufs (geteilter MiniMax-Key).**
+
+> **Antwort: Ausführer-Sitzungen auf dem geteilten MiniMax-Key sind untersagt, wenn sie in ein
+> Bot-LLM-Fenster fallen** — auf einem Handelstag also **Mo–Fr 09:00–18:00 Berlin**. Außerhalb dieses
+> Fensters (Nachts, Wochenenden, Feiertage) und jederzeit mit einem anderen Key/Provider sind sie
+> erlaubt. **Bitte keine Ausführer-Sitzung „auch in Bot-Fenstern"** — das ist genau der Fall, den wir
+> ausschließen.
+> **Begründung (gemessen, nicht geraten):** der Bot verbraucht unter `all_m3` **0,2–0,4 Mio. Tokens und
+> 63–131 Calls je Handelstag** (Mi 292 152 Tokens / 93 Calls, Do 215 322 / 63, Fr 396 535 / 131).
+> Das Kontingent selbst reicht locker — Coding-Tage lagen bei 13–24 Mio. Tokens, ohne das Limit zu
+> erreichen. Der enge Punkt ist **nicht** die Menge, sondern die **Verfügbarkeit**: die beiden Bot-Ausfälle
+> im Shakedown waren **ReadTimeouts (90 s) gegen `api.minimax.io`**, und genau diese Verfügbarkeit
+> misst das Kriterium K12 (zulässig: 10 % Ausfälle, keine Serie von 3). 300 000 Executor-Tokens sind
+> grob ein Bot-Tag — sie werden das Fenster also nicht stören, sofern sie nicht genau tagsüber fallen.
+
+### 9.3 Startdatum, Fenster und Start
+
+| Feld | Wert |
+|---|---|
+| **Start (Vorschlag, Entscheidung liegt beim Nikinger)** | **Mo 2026-11-23, 07:30** (vor 09:00 Berlin), Startzeile mit `llm_profile=all_m3` |
+| **Fenster** | **10 Handelstage: Mo 23.11. · Di 24.11. · Mi 25.11. · Do 26.11. · Fr 27.11. · Mo 30.11. · Di 01.12. · Mi 02.12. · Do 03.12. · Fr 04.12.2026** |
+| **Ende / Auswertung** | Fr 04.12. nach 17:30; Journal-Export + Report am **Sa 05.12.** |
+| **Kriterien** | dieselben K1–K12 wie im Shakedown; **K3 (≥ 5 Trades) und K4 (≥ 8 von 10 Tagen) sind im 10-Tage-Lauf jetzt bewertend** (im 2-Tage-Lauf nur berichtet) |
+| **Was der Bot vom 10-Tage-Lauf braucht** | **ein Reboot, kein Unit-Neustart** (eine Ausnahme: der eine erlaubte KILL-Clear-Start, falls das Netz den Bot am Abend abschaltet) · **keine Ausführer-Sitzung auf dem MiniMax-Key** im Bot-LLM-Fenster (9c) |
+| **Vorregistrierung** | `phase17_testbed/PHASE17_AUTONOMY_PREREGISTRATION_v5.md` (Entwurf, Freigabe steht aus) |
+
+### 9.4 Heute Nacht (Sa 21.11. 00:00) — bitte nichts anfassen
+
+- Der Scheduler steht im **Hold** (`data/state/SCHEDULER_HELD`, Unit `disabled`/`inactive`) — er startet
+  auch nach einem Reboot nicht. Zusätzlich liegt die **sticky** Kill-Switch-Datei
+  (`data/state/KILL`, Grund `auto:backoff`) — selbst wenn jemand den Scheduler startete, würde er im
+  ersten Zyklus sofort stoppen.
+- Der Marker `QUIET_WINDOW` ist **noch nicht** gesetzt und wird auch heute Nacht nicht gesetzt (er gilt
+  erst ab Mo 23.11.). **Für heute Nacht gilt also: der Wochenlauf darf VM 201 wie bisher ansehen** —
+  dort läuft nichts, was handeln könnte.
+
+### 9.5 Was von hier nicht messbar ist (Fremdquellen)
+
+- **MiniMax-Kontingent laut Konsole** (Tages-/Wochenverbrauch) — kein Zugriff von hier.
+- **Ob im Shakedown-Fenster eine Ausführer-Sitzung auf dem Key lief** — im Repo nicht prüfbar; die
+  Bot-Last allein ist mit „nur Bot" vereinbar. Für den 10-Tage-Lauf ist das die Regel in 9.2c.
+- **Ob der Wochenlauf die VM heute Nacht anfasst** — nur eurofleet weiß es.
+
+### 9.6 Stand der Phase 17
+
+- `-S3` **PASS** (2026-11-20). Die Vorregistrierung des 10-Tage-Laufs liegt als **Entwurf** vor
+  (`status: draft`); drei Entscheidungen des Nikingers fehlen noch (K6-Einheit, Modell M3 vs.
+  M3.1-Flash, Startdatum — Empfehlungen: **Call-Quote**, **M3 bleibt**, **Mo 23.11.**).
+- `tradingbot-e3-deploy.service` steht weiter auf `failed` (bekannt, kein Effekt auf den Bot). Wird
+  nach dem Lauf aufgeräumt.
+- Die drei Themen aus §5 (lokale Aktiv-Block-Commits pushen lassen · OPEN gegen OPEN+PENDING ·
+  Backup/Log-Rotation/Push-Alarm) sind **nach** dem Lauf dran — sie stehen in diesem Repo nirgends,
+  sie werden hier nur weitergereicht.

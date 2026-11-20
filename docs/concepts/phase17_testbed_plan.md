@@ -10,7 +10,7 @@ down:
   - ../../phase16_activation/PHASE16_LLM_SWITCH_PLAN.md      # 📕 ungebauter LLM-Plan (hier abgelöst, §1 T4/T16)
   - ../../phase16_activation/PHASE16_AUTONOMY_PREREGISTRATION_v3.md  # 📕 Kriterien K1–K9 (Basis für v5)
   - ../../phase16_activation/scripts/autonomy_report.py      # Report-Skript (Block E erweitert es in place)
-updated: 2026-11-17 (**§27 — `-S2` hat nie gehandelt (DNS-Fehlstart Mo 11-16), Block G = Preflight-Netz-Retry + Unit `RestartPreventExitStatus=2` + Start-Skript-Abbruch + `-S3`-Vorregistrierung; Hold + reset-failed 18:30 ausgeführt**) | 2026-11-11 (**§26 — nächster Block F**: Fix-Step nach dem S1-FAIL = Flip 2 `all_m3` + Eingabe-Rekorder + K12 „LLM-Verfügbarkeit", Fund Debatten-Caps, Generalprobe-Vorschlag, Inhalt der `-S2`; Plan zur Freigabe, kein Code) | 2026-11-11 (**§25 Nachtrag — Shakedown S1 FAIL an K6**: Ergebnis von §24, Korrektur gegen §11 Nr. 7 (Anthropic-Schätzung widerlegt), nächster Block = Fix-Entscheidung → Fix-Step → `-S2`; doc-only) | 2026-11-09 (**§24 Nachtrag — E-4-Abschluss + E-5** für Mi 2026-11-11: Export + Report wörtlich, Auswertung, D-2/Flip-2/Modell, Prereg v5; Frist 11-15 entfällt (MiniMax Go verlängert, Kontingent geteilt ⇒ keine Exec-Session im Fenster); e3_deploy.sh-Fix nach D2) | 2026-11-06 (**§23 Nachtrag — Ergänzung: D1 = Mo 2026-11-09** (der Fr 06.11. war nach
+updated: 2026-11-20 (**§28 — `-S3` ausgewertet: ✅ PASS** (Exit 0, K1/K2/K5/K6/K7/K8/K9/K10/K11/K12 PASS); Ende = **Auto-Backoff-Trip** (DNS 20:31:49–20:33:35 ⇒ sticky KILL ⇒ Exit 0) ⇒ 5 CRITICALs ⇒ K5 exakt auf der Schwelle; **Prereg v5 (10-Tage-Lauf) als Entwurf**; 3 Entscheidungen beim Nikinger: D-2-K6-Einheit, Modell M3 vs. M3.1-Flash, Startdatum) | 2026-11-17 (**§27 — `-S2` hat nie gehandelt (DNS-Fehlstart Mo 11-16), Block G = Preflight-Netz-Retry + Unit `RestartPreventExitStatus=2` + Start-Skript-Abbruch + `-S3`-Vorregistrierung; Hold + reset-failed 18:30 ausgeführt**) | 2026-11-11 (**§26 — nächster Block F**: Fix-Step nach dem S1-FAIL = Flip 2 `all_m3` + Eingabe-Rekorder + K12 „LLM-Verfügbarkeit", Fund Debatten-Caps, Generalprobe-Vorschlag, Inhalt der `-S2`; Plan zur Freigabe, kein Code) | 2026-11-11 (**§25 Nachtrag — Shakedown S1 FAIL an K6**: Ergebnis von §24, Korrektur gegen §11 Nr. 7 (Anthropic-Schätzung widerlegt), nächster Block = Fix-Entscheidung → Fix-Step → `-S2`; doc-only) | 2026-11-09 (**§24 Nachtrag — E-4-Abschluss + E-5** für Mi 2026-11-11: Export + Report wörtlich, Auswertung, D-2/Flip-2/Modell, Prereg v5; Frist 11-15 entfällt (MiniMax Go verlängert, Kontingent geteilt ⇒ keine Exec-Session im Fenster); e3_deploy.sh-Fix nach D2) | 2026-11-06 (**§23 Nachtrag — Ergänzung: D1 = Mo 2026-11-09** (der Fr 06.11. war nach
   10:07 nicht mehr möglich ⇒ K7 by construction) **+ der Deploy läuft automatisch** via
   `scripts/e3_deploy.sh` + systemd-Timer `OnCalendar=2026-11-09 07:30:00 Europe/Berlin`,
   `Persistent=true`; zwei Guardrails: 09:00-Guard und `changes()`-Guard; 6 neue root-Tests) | 
@@ -2897,3 +2897,72 @@ kein `e3_deploy.sh`-Fix und kein E-6 (beides nach `-S2`-PASS, §24 E-24e) · kei
 - **H2** Die Wartezeit ist **nicht** exakt 75 min: je Versuch kommen ≈ 10 s DNS-Fehlversuch hinzu (07:30:11 → 07:30:21 gemessen) ⇒ 150 × ≈ 40 s ≈ 100 min, letzter Versuch ≈ 09:10. Im `-S3` als „≥ 75 min, bis ≈ 100 min“ gepinnt; der Start-Skript-Check (15 s) sieht ein wartendes Preflight nicht (WARNING statt `preflight failed`) ⇒ Day-0-Check um die Retry-Warnungen ergänzt.
 - **H3** SIGTERM im Wartezeitraum ⇒ `CRITICAL preflight failed` + Exit 2 ⇒ Unit `failed` (kosmetisch, bekannt).
 - **H4** `s2_start.sh --dry-run` schreibt trotzdem in `data/state/s2_start.log` (am 2026-11-17 20:37 beim Review-Lauf; Abbruch am `HEAD == origin/main`-Guard, nichts gestartet).
+
+---
+
+## §28 Nachtrag 2026-11-20 — `-S3` ist PASS; E-5 (Prereg v5) liegt als Entwurf vor; 3 Entscheidungen beim Nikinger
+
+> Auswertungs-Session #24 (OpenCode / MiniMax-M3.1-Flash). Read-only (DBs `mode=ro`, Report-Vorablauf
+> in den Scratchpad); **ein** beauftragter Eingriff: `install_units.sh --hold` (22:53:55) — der Bot stand
+> seit dem Backoff-Trip ohnehin tot. Dieser Nachtrag hält den **Plan** (§1–§27) unverändert; er hält fest,
+> was §24 (E-4/E-5) und §27 (Block G) ergeben haben.
+
+### 28.1 Ergebnis `-S3` (Mi 11-18 / Do 11-19)
+
+**✅ PASS** — `--prereg v5`, Exit 0, `overall_verdict: PASS`, `reported_only: ["3","4"]`.
+Alle bewertenden Kriterien PASS: K1 (1 Scheduler-Start, 0 für die anderen drei Dienste) · K2 · K5
+(max 0 CRITICAL je 24 h nach OPEN, 9 OPENs) · K6 (0 Nicht-Ausnahme-Calls/Tokens; Ausnahme Mi 93
+Calls/292 152 Tokens, Do 63/215 322) · K7 (`all_m3`, Caps 5/1800.0, 9 CLOSED alle demo) · K8 · K9 ·
+K10 (41 Instincts, 0 CRITICAL, 0 `ok=False`) · K11 · K12 (Mi 26 research_ok / 2 Ausfälle = 4,7 % /
+Serie max 1; Do 16/0/0). **Nur berichtet:** K3 = 9 CLOSED (Mi 4, Do 5) · K4 = 2/2 Heartbeat-Tage.
+**Robustheit:** auch mit dem Fenster Mi–Fr bleibt das Verdikt PASS (K5 steigt auf 5 = exakt die Schwelle).
+
+### 28.2 Wie der Lauf endete — der offene Prüfpunkt aus §27.4 ist gemessen
+
+**Auto-Backoff-Trip, kein Operator-Ereignis.** Am **Fr 20.11.** 20:31:49 Uhr schlug der Heimnetz-DNS fehl
+(`NameResolutionError demo-api.ig.com`, „Temporary failure in name resolution") in `_warm_session`
+(POST_WINDOW). Drei Zyklusfehler in Folge (20:31:49 / 20:32:29 / 20:33:35 — Backoff-Basis 30 s,
+Cap 600 s, `max_consecutive_failures = 3`) ⇒ Trip nach **106 Sekunden**:
+`backoff tripped after 3 consecutive failures — kill switch set, stopping.` ⇒ **sticky** `data/state/KILL`
+(`auto:backoff`) ⇒ `shutdown reconcile failed` (gleiche Ursache) ⇒ `scheduler daemon stopped cleanly.`
+(**Exit 0** ⇒ systemd startet **nicht** neu, `Restart=on-failure`).
+
+**Konsequenzen für den 10-Tage-Lauf (alle gemessen):**
+
+| # | Konsequenz | Beleg |
+|---|---|---|
+| 1 | **Ein Trip = 5 CRITICAL-Zeilen** ⇒ K5 (≤ 5 CRITICAL je 24 h nach jedem OPEN) landet **exakt auf der Schwelle** ⇒ PASS **ohne Reserve**. Ein zweiter Trip im selben 24-h-Fenster oder **eine** weitere CRITICAL ⇒ **K5 FAIL** | `critical_count_after_opens` (`:565`) zählt alle CRITICAL-Zeilen; Log 20:31:49–20:33:45 = 5 Zeilen |
+| 2 | **Ein Trip kostet eine KILL-Clear-Start-Zeile** (K1-Budget 2 = 1 regulär + 1 KILL-Clear; der Codekommentar an `RESTARTS_PASS_THRESHOLD_MAX = 2` sagt genau das). **Zwei** Trips ⇒ 3 Start-Zeilen ⇒ **K1 FAIL** | `autonomy_report.py:161` · Unit `Restart=on-failure` + Exit 0 |
+| 3 | **Das Risiko sitzt im Abendfenster** (POST_WINDOW 17:30–21:00). Ein Ausfall nach 17:30 kostet den Abend; ein Ausfall zwischen 09:00 und 17:30 kostet den Rest des Handelstags | `runner.py:514-520` |
+| 4 | **G-1 hätte das nicht verhindert** — der Preflight-Retry greift nur **vor** dem ersten Zyklus. Im `-S3`-Lauf blieb G-1 damit **ungetestet** (0 Retry-Zeilen, 0 `preflight failed`) | Log Mi 07:30 · `runner.py:352` |
+
+### 28.3 Weitere Befunde (von der Vorregistrierung nicht gedeckt — Befunde, kein Ermessen)
+
+**B1** Betrieb über das Fensterende hinaus (Mi 07:30 → Fr 20:33, 5 zusätzliche Trades) — formal kein
+Verstoß, aber in `-S3` nicht als erlaubtes Ereignis geregelt · **B2** Netzausfall im Zyklus ⇒ Trip
+(s.o.) · **B3** die 2 Bot-LLM-Ausfälle am Mi waren **ReadTimeouts (90 s)** gegen `api.minimax.io`, kein
+Kontingent-/Modellproblem · **B4** K1-Etikett `full-file-count` irreführend (kosmetisch) · **B5** G-1
+ungetestet · **B6** Ausführer-Sitzung im Fenster von hier nicht prüfbar (Fremdquelle).
+
+### 28.4 Die drei Entscheidungen des Nikingers (E-5) — mit Messgrundlage
+
+| # | Entscheidung | Empfehlung | Messgrundlage / Kosten der Alternative |
+|---|---|---|---|
+| **D-2** | **K6-Einheit** (Optionen: a Default-300k · b Euro-Cap · c Call-Quote · d K6 entfällt) | **(c) Abo-Call-Quote als zusätzliches K6b** (≤ **200** Abo-Calls/Tag **und** ≤ **800 000** Abo-Tokens/Tag je Handelstag); **K6 (a) bleibt formal stehen** | (a) und (b) sind unter `all_m3` **grün ohne Messung** (0 Nicht-Ausnahme-Calls, 0 €) — F8-Klasse. Messwerte `-S3`: Mi 93/292 152 · Do 63/215 322 · Fr 131/396 535 ⇒ Schwelle = Spitze + Reserve. K12 trägt die Verfügbarkeit. **Kosten:** 1 P16-Evaluator + 3 Tests vor dem Start |
+| **Modell** | **M3 vs. M3.1-Flash** | **M3 bleibt** | Flash hat **keine Preiszeile** in `phase4_research/research/models.py` ⇒ `check_llm_profile` verweigert den Start; „Thinking cannot be turned off" (400) ⇒ G1 (32 768) und G2/G2b (240 s / 24 000) sind **nicht** übertragbar; `-S3` lief M3 mit 41 Instincts und 0× `finish_reason=length` (K10 PASS). Judge-Quote Mi 4/13 (31 %), Do 5/8 (63 %) — **n zu klein** für eine Qualitätsaussage ⇒ Vergleich ist ein **Offline**-Thema |
+| **Startdatum** | Beginn des 10-Tage-Laufs | **Mo 2026-11-23, 07:30** (D1–D10 = Mo 23.11.–Fr 04.12.2026) | Der Sa-28-11.-Wochenlauf liegt **im** Fenster (⇒ `QUIET_WINDOW`), der Sa-05-12. dahinter (⇒ `until` = 2026-12-05T06:00). Alternative: eine Woche später (Mo 30.11.–Fr 11.12.) ⇒ der erste Wochenlauf fiele dann **vor** das Fenster |
+
+### 28.5 Was E-5 erledigt hat und was E-6 offen lässt
+
+- **E-5 ✅ (inhaltlich):** `-S3` ausgewertet · Entscheidungen gebündelt · **Prereg v5 als Entwurf**
+  (`phase17_testbed/PHASE17_AUTONOMY_PREREGISTRATION_v5.md`, `status: draft`): 10 Handelstage,
+  K1–K12 (K3/K4 **bewertend**: ≥ 5 Trades / ≥ 8 von 10 Tagen), K6b (D-2-Empfehlung c), `QUIET_WINDOW`,
+  KILL-/Backoff-Prozedur, erlaubte Ereignisse, FAIL-Regel, Report-Befehl, **2 Vorabaufgaben in P16**
+  (K6b-Evaluator + `--prereg v6`, damit K3/K4 im Gesamtverdikt landen).
+- **Noch offen (nicht von dieser Session entschieden):** T23-Freigabe + Lock + Review + Push der Prereg v5 ·
+  die drei Entscheidungen · das **Löschen der sticky KILL-Datei** vor dem Start (Operator-Schritt) ·
+  das **Setzen** von `data/state/QUIET_WINDOW` vor dem Start · der **offizielle Report-Lauf** in
+  `data/reports/` (Operator-Schritt; der Vorablauf liegt in `/tmp/opencode/s3_eval/`).
+- **E-6 (Closeout) bleibt offen** und ist **nach** dem 10-Tage-Lauf dran: `PHASE17_CLOSEOUT_HANDOVER.md`,
+  Aufräumen `tradingbot-e3-deploy` (Service `failed`, Timer enabled ⇒ reset-failed + Timer disable),
+  Statuspflege. **Ein Closeout vor dem Lauf würde die Phase falsch abschließen.**

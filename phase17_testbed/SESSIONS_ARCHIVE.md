@@ -7,6 +7,55 @@ carries at most one `## Session stopped` block; archives have no size cap. See
 
 ---
 
+## Session stopped — 2026-11-17 (Exec-Session #23, OpenCode / MiniMax-M3: **Block G gebaut** — G-1 Preflight-Netz-Retry (P8) · G-2 `RestartPreventExitStatus=2` (Unit) · G-3 Start-Skript parametrisiert + Abbruch + `-S3`-Units; Σ **2077 → 2084**, 16/16 grün; **G-4/G-6/G-7 offen**)
+
+> **Auftrag:** Nikinger 2026-11-17 (Di): Plan **§27** §27.3 **G-1…G-3** bauen (G-4 = `-S3`-Vorregistrierung, G-6 = Review, G-7 = Lock/Push/Start: **nicht** in diesem Auftrag).
+> **Betrieb:** Scheduler steht im **Hold** (`data/state/SCHEDULER_HELD`, Unit `inactive`/`disabled`, kein `scheduler.run`-Prozess) — Bot-Ritual erfüllt; **nichts gestartet, kein Signal an die Units, kein Reset-Failed, kein Keyring-/DB-Zugriff**; Recorder/Discovery/WebUI unberührt; nur `scripts/install_units.sh` (holdfest, startet nichts) lief für G-2.
+> **Ergebnis:** G-1/G-2/G-3 gebaut, Σ **2077 → 2084** (P8 304 → **308**, root 147 → **150**), 16/16 Suites grün, `check_doc_rotation.py` exit 0. **2 Abweichungen vom Plan** (unten, Abschnitt „Abweichungen“).
+
+### Completed
+
+| # | Datei | Inhalt |
+|---|---|---|
+| 1 | `phase8_scheduler/scheduler/config.py` | **G-1 (Config):** 2 neue Felder neben `backoff_*` — `preflight_net_retry_interval_s: float = 30.0`, `preflight_net_retry_attempts: int = 150` (≈ 75 min ⇒ 07:30-Start, letzter Versuch ≈ 08:45 < 09:00). **Keine** CLI-Flags (Pins wie `max_trades` bleiben). |
+| 2 | `phase8_scheduler/scheduler/runner.py` | **G-1 (Preflight-Netz-Retry):** `preflight()` → `_connect_with_network_retry(env)`. Nur Envelope-Code **`NETWORK_ERROR`** wird wiederholt (`_envelope_error_code()` liest `env.error` als dict, `getattr`-Fallback). Schlaf über `self._clock.sleep` (injizierbar), **Versuchszähler** statt Uhr. **Vor jedem Wiederholungs-Versuch** prüft der Runner `self._stop_requested` und `killswitch.is_set(self._kill_path)` ⇒ `PreflightError("… stop requested/kill switch during preflight network retry")`. Wiederholungen loggen **WARNING** (K5 zählt CRITICALs). Nach Erschöpfung: die bestehende `PreflightError("broker connect failed: …")`. **Keyring-/DB-Fehler (`preflight_fn`) und jeder andere Envelope-Code bleiben fail-closed ohne Retry.** Modul-Docstring-Reconciliation **#10** ergänzt. |
+| 3 | `phase8_scheduler/tests/test_runner.py` | **+4 P8-Tests** (304 → **308**): `NETWORK_ERROR` ×2 dann ok ⇒ 3 connects + 2 × 30 s · permanent ⇒ `PreflightError` nach `attempts+1` connects · `AUTH_ERROR` ⇒ 1 Connect, kein Schlaf · Stop/Kill im Wartezeitraum ⇒ `PreflightError`, 0 Trades. **Negativ-Beweis:** mit dem pre-G-1-Code sind 3 der 4 Tests rot (der `AUTH_ERROR`-Pin ist per Definition vorher schon grün). |
+| 4 | `phase16_activation/systemd/tradingbot-scheduler.service` | **G-2:** `RestartPreventExitStatus=2` in `[Service]` (Exit 2 = Preflight fail-closed ⇒ systemd soll **nicht** neu starten; jeder Neustart kostete nur eine K1-Startzeile). `systemd-analyze --user verify` grün; über `scripts/install_units.sh` installiert (holdfest: `disabled` bleibt, **nichts gestartet**), `--check` exit 0. |
+| 5 | `tests/test_scheduler_hold.py` | **+1 Root-Test** (147 → **148**): Pin auf `RestartPreventExitStatus=2` **in `[Service]`** (nicht in `[Unit]` — dort würde systemd die Zeile ignorieren). |
+| 6 | `scripts/s2_start.sh` | **G-3:** (a) **parametrisiert statt kopiert** — neues Override `S2_PREREG` (Default `…PREREG_S2.md`, relative Pfade gegen `$REPO_ROOT`); der Kurz-Tag (`-S2`/`-S3`) und der Timer-Namen werden **aus dem Prereg-Dateinamen abgeleitet** (Log, Aktiv-Block-Commit, `tradingbot-s3-start.timer`). (b) **Abbruch statt Weiterlaufen**: `pf != 0` **oder** nicht alle 4 Units `active` ⇒ `die`/Exit 1 ⇒ **kein Aktiv-Block, kein Commit**. (c) Der Aktiv-Block-Writer behält die **vier Platzhalter-Zeilen** unverändert; nur der Timer-Name kommt jetzt aus der Umgebung (`S2_TIMER_TAG`, intern gesetzt). |
+| 7 | `phase17_testbed/systemd/tradingbot-s3-start.{service,timer}` | **G-3:** neue Units im Muster der `-S2`-Units — `OnCalendar=2026-11-18 07:30:00 Europe/Berlin`, `Persistent=true`, `Environment=S2_DAY=2026-11-18 S2_PREREG=…PREREG_S3.md`. `systemd-analyze --user verify` grün. **NICHT installiert** (Zustandsänderung ⇒ Ja des Nikingers, Plan §27 G-3). |
+| 8 | `tests/test_s2_start.py` | **+2 Root-Tests** (148 → **150**): roter Preflight ⇒ Exit 1 ohne Aktiv-Block/Commit · `S2_PREREG` wird respektiert (Aktiv-Block landet in der `-S3`-Datei, der Timer-Name folgt). **Negativ-Beweis:** mit dem pre-G-3-Skript beide rot. **Fixture umgebaut:** synthetische Prereg-Vorlage statt der Live-Datei (s. „Abweichungen“). |
+| 9 | Doku | Plan **§27** (Status-Zeile „G-1..G-3 gebaut“ + 2 Abweichungen) · Phasenkopf (Header-Card · Sweep-Tabelle Σ **2084** · Status-Zeile Block G · Rotation des Session-#22-Blocks nach `SESSIONS_ARCHIVE.md`) · P8-Kopf (🔁 G-1-Notiz) · P16-Kopf (G-2-Nachtrag). |
+
+### Abweichungen vom Plan (beide im Auftrag abgedeckt / gemeldet)
+
+1. **🟡 Die Root-Tests waren schon auf `main` rot — 2 Fehler, nicht von mir verursacht.** `tests/test_s2_start.py` kopierte die **Live**-Vorregistrierung; der echte Start am 2026-11-16 hat deren vier `*(einzutragen)*`-Platzhalter **verbraucht** (Commit `fc1af6e`) ⇒ `test_start_sequence_…` und `test_wrong_profile_…` waren seit dem 11-16 rot (die Σ **2077** vom 11-14 ist damit nicht mehr reproduzierbar). **Fix:** das Fixture benutzt jetzt eine **synthetische Vorlage** mit den vier Platzhalter-Zeilen ⇒ die Suite ist grün **vor und nach** dem echten Start (sonst wäre sie am Mi 07:30 wieder rot geworden). Die Platzhalter-Zeilen sind damit zugleich **gepinnt** (Plan §27 G-3: „Platzhalter-Strings im `-S3`-Dokument identisch halten“).
+2. **🟡 Der Aktiv-Block-Writer nennt den Timer-Namen jetzt variabel** (`-S3` ⇒ `tradingbot-s3-start.timer`). Der Plan verlangt „Aktiv-Block-Schreiber unverändert“ — die **vier Platzhalter-Zeilen** und der Schreibmechanismus sind unverändert; nur der Timer-Name (vorher fest `tradingbot-s2-start.timer`) wird aus dem Prereg-Tag abgeleitet. Sonst stünde im gelockten `-S3`-Dokument der **falsche** Timer.
+
+### Next
+
+| # | Wann | Was | Wer |
+|---|---|---|---|
+| 1 | **Mi 2026-11-18, vor 06:00** | **G-6 — Review** (Muster AK22, Claude Code / Opus): Fokus laut Plan §27 G-6 — (i) Retry greift **nur** bei `NETWORK_ERROR`, Keyring/DB fail-closed · (ii) Stop/Kill im Wartezeitraum · (iii) WARNING statt CRITICAL · (iv) Skript bricht bei rotem Preflight ab und schreibt dann nichts · (v) `-S3` = `-S2` wörtlich bis auf Daten/Werte · (vi) kein Code-Pfad, der den Retry in der Handelsphase einsetzt. **Frist 06:00**, damit Review + Lock vor 06:00 möglich sind (Plan §27.2 Punkt 2) | Claude Code |
+| 2 | nach dem Review | **G-4 — `-S3`-Vorregistrierung** (`phase17_testbed/PHASE17_SHAKEDOWN_PREREGISTRATION_S3.md`): Inhalt = `-S2` **wörtlich** (K1/K2/K5–K12, Report-Befehl, erlaubte Ereignisse, FAIL-Regel) mit D1 = Mi 2026-11-18 / D2 = Do 2026-11-19, Abschnitt „Supersedes `-S2`“ (G-B1…G-B4 + formaler K1-FAIL), gepinnte Neuwerte `preflight_net_retry_interval_s=30` / `preflight_net_retry_attempts=150` / `RestartPreventExitStatus=2`, **Aktiv-Block-Platzhalter identisch zu `-S2`**. `status: draft` → `locked` erst nach T23-Freigabe; INDEX-Zeile im selben Commit | Claude Code |
+| 3 | **Mi 2026-11-18, vor 07:30** | **G-7 — Lock + Push + Timer-Installation + Start.** Push nötig: `HEAD == origin/main` **inkl.** `fc1af6e` (der `-S2`-Aktiv-Block-Commit ist lokal und ungepusht — sonst verweigert das Start-Skript den Start!). Timer-Units installieren (2 Befehle: `cp` der `-S3`-Units · `daemon-reload` · `enable --now` des Timers) ⇒ **Zustandsänderung ⇒ Ja des Nikingers**. `--release-hold` erst unmittelbar vor dem Start. `reset-failed` ist **nicht** mehr nötig (Hold + Reset erfolgten am 17.11. 18:30) | Nikinger |
+| 4 | Mi 11-18 / Do 11-19 | Fenster `-S3`: kein Eingriff, **keine Ausführer-Sitzung auf dem MiniMax-Key** (Mi 07:30 – Do 18:00), kein Reboot | — |
+| 5 | Do 2026-11-19 abends / Fr | Journal-Export + Report (`--prereg v5 --from 2026-11-18 --to 2026-11-19`, Journal-Datei `journal_2026-11-18_to_2026-11-19.txt`) → Auswertung → E-5 (Modell + Prereg v5) → E-6 (Closeout) | Nikinger / Claude Code |
+| 6 | offen | **G-5-Nachlauf:** `python scripts/check_doc_rotation.py` läuft in jeder Session mit (exit 0 ✓) | jede Session |
+
+### Open questions / blockers
+
+- **Rückfall-Entscheidung** (Plan §27.2 Punkt 2): wenn Block G bis **Mi 06:00** nicht fertig + gereviewt + gepusht ist ⇒ Entscheidung des Nikingers (Start Mi ohne Fix oder Fenster auf Do/Fr schieben). **Ich habe keine Entscheidung getroffen.**
+- **Timer-Installation der `-S3`-Units = Zustandsänderung** ⇒ **wartet auf das Ja des Nikingers** (bewusst nicht ausgeführt).
+- **Push fehlt noch:** `HEAD` ist **1 Commit** vor `origin/main` (`fc1af6e`, der `-S2`-Aktiv-Block) plus diese uncommitteten Änderungen. Das Start-Skript prüft `HEAD == origin/main` ⇒ **ohne Push startet der Timer nicht** (by design).
+- **Der `-S2`-Timer ist noch installiert und enabled** (`tradingbot-s2-start.timer`, Kalender 2026-11-16 07:30 — bereits gelaufen, feuert **nicht** erneut). Beim Installieren der `-S3`-Units kann er mit deaktiviert werden (Aufräumen, **nicht** in dieser Session ausgeführt).
+- **`RestartPreventExitStatus=2`** wirkt erst, wenn die Unit **installiert** ist — das ist geschehen (Datei-Kopie + `daemon-reload`), die Zeile steht in `~/.config/systemd/user/tradingbot-scheduler.service`. Für den **`-S3`-Start** zählt die installierte Fassung, nicht die getrackte.
+- **Offene Prüfpunkte aus Plan §27.4** (nicht gebaut, keine Entscheidung nötig vor Mi): Backoff-Verhalten bei Netzausfall **im** Zyklus (3 Exceptionen ⇒ sticky KILL `auto:backoff`) · Irreführendes Etikett `full-file-count` in `evaluate_k1` (kosmetisch) · `QUIET_WINDOW`-Marker für den 10-Tage-Lauf (Spezifikation liegt nicht vor — **nichts erfunden**).
+- **Ehrlichkeit:** G-1 hätte den Mo 11-16 **nicht** gerettet (DNS-Störung ≈ 17 h). Der Retry schützt gegen kurze Aussetzer; ein Wiederholungsfenster bei langer Störung bleibt Operator-Entscheidung.
+- **Σ 2084 selbst gemessen** (16 Suites einzeln + root, `check_doc_rotation.py` exit 0). `meta_m1_harness` zählt nicht mit (Konvention).
+
+---
+
 ## Session stopped — 2026-11-14 (Review-Session #22, Claude Code / Opus 5.5 (Max): **Review F-1/F-2/F-3 ✅ (0 Blocker)** · **Generalprobe ausgewertet** — Blocker **G1** (Instinct auf M3 abgeschnitten ⇒ K10) + **G2** (Debatten-Wanduhr) · **Fixes G1 `933b063` + G2 `e963fb9` + G2b `26443fb`** (Nikinger-Entscheidungen) · Scheduler seit Sa 09:06 im HOLD · `-S2`-Entwurf geschrieben · Σ **2071** → **2077**; **G1-Smoke ✅ PASS** · **`-S2` locked (T23)** · gepusht · **Start automatisch per Timer Mo 07:30** (`22b9275`))
 
 > **Auftrag:** Nikinger 2026-11-14 (Sa): die Generalprobe auswerten und dort weitermachen, wo die Fable-Session
