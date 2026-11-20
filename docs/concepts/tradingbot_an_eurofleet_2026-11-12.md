@@ -1,10 +1,10 @@
 ---
 status: snapshot
-purpose: Mitteilung der Trading-Bot-Session an eurofyx-fleet (2026-11-12) — Ergebnis Shakedown S1 (FAIL an K6), Zeitplan der Scheduler-Stopps bis Mo 2026-11-16, Fenster des neuen Laufs -S2 (Mo 11-16 / Di 11-17), Wechsel des Bots auf MiniMax für alle Rollen, Stand der drei eurofleet-Fragen (Wochenlauf, Ruhefenster-Marker, Kontingent), Capital.com
+purpose: Mitteilung der Trading-Bot-Session an eurofyx-fleet (2026-11-12; **§10 = vollständige Auswertung des Shakedowns `-S3` (2026-11-20), für eurofleet lesbar geschrieben**) — Ergebnis Shakedown S1 (FAIL an K6), Zeitplan der Scheduler-Stopps bis Mo 2026-11-16, Fenster des neuen Laufs -S2 (Mo 11-16 / Di 11-17), Wechsel des Bots auf MiniMax für alle Rollen, Stand der drei eurofleet-Fragen (Wochenlauf, Ruhefenster-Marker, Kontingent), Capital.com
 read-when: vor dem eurofleet-Wochenlauf Sa 2026-11-14; vor jedem Eingriff an VM 201 bis Di 2026-11-17 18:00; bei Fragen zur MiniMax-Last des Bots
 detail: L2
 up: ../INDEX.md
-updated: 2026-11-20 (§9: `-S3` ausgewertet ⇒ **PASS**; Antworten 4a/4b/4c, Startdatum-Vorschlag Mo 23.11. 07:30, `QUIET_WINDOW`-Spezifikation + Werte, Hinweis „heute Nacht nichts anfassen") | 2026-11-17 abends (§8.7: `-S3` locked + gepusht, Timer Mi 07:30 installiert) | 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
+updated: 2026-11-20 (**§10 — die vollständige Auswertung des `-S3` für eurofleet lesbar**: Verdikt je Kriterium mit Werten/Schwellen, das Ende des Laufs (Auto-Backoff-Trip wegen DNS-Ausfall ⇒ 5 schwere Fehler ⇒ K5 exakt auf der Grenze; KILL-Clear-Start ⇒ K1-Budget), Kurzliste „Was der 10-Tage-Lauf braucht“, offene Fragen mit Empfehlung, „nicht selbst messbar“) | 2026-11-20 (§9: `-S3` ausgewertet ⇒ **PASS**; Antworten 4a/4b/4c, Startdatum-Vorschlag Mo 23.11. 07:30, `QUIET_WINDOW`-Spezifikation + Werte, Hinweis „heute Nacht nichts anfassen") | 2026-11-17 abends (§8.7: `-S3` locked + gepusht, Timer Mi 07:30 installiert) | 2026-11-17 (§8 Nachtrag: Lage-Meldung geprüft — `-S2` nie gehandelt, Plan für Wiederholung `-S3`, nur lesend, nichts gestartet) | 2026-11-14 (§7 Nachtrag: Fr-Stopp ausgefallen, Hold seit Sa 09:06, Generalprobe-Fixes) | 2026-11-12 abends (§6 Nachtrag: Stopp und Neustart 18:47:48 mit `all_m3` erfolgt, Fix gebaut, Generalprobe Fr 11-13) | 2026-11-12 (Auswertungs-Session #20, Claude Code, im Auftrag des Nikingers)
 ---
 
 # Trading-Bot → eurofleet: Stand und Zeitplan (2026-11-12)
@@ -306,3 +306,109 @@ für das neue Fenster unverändert, Daten folgen mit `-S3`).
 - Die drei Themen aus §5 (lokale Aktiv-Block-Commits pushen lassen · OPEN gegen OPEN+PENDING ·
   Backup/Log-Rotation/Push-Alarm) sind **nach** dem Lauf dran — sie stehen in diesem Repo nirgends,
   sie werden hier nur weitergereicht.
+
+## 10 Die vollständige Auswertung des Shakedowns `-S3` (2026-11-20)
+
+> **Für eurofyx-fleet zum Lesen geschrieben** — ohne Repo-Kenntnisse lesbar. Zahlen stammen aus den
+> append-only Quellen des Bots (Scheduler-Log, LLM-Meter, Datenbank, Journal-Export) und aus dem
+> Report-Lauf; der Report ist der offizielle Beleg, die Auswertung hier die Deutung.
+
+### 10.1 Das Ergebnis in einem Satz
+
+**Der 2-Tage-Prüfstandlauf (Mi 18.11. / Do 19.11. 2026) hat alle Prüfkriterien bestanden** — die
+Konfiguration des Bots (alle sechs KI-Rollen auf MiniMax-M3, Demo-Konto, 5 Trades/Tag, 5-min-Takt)
+trägt zwei volle Handelstage ohne Eingriff. **Genau eine Sache ist dabei kaputtgegangen, und sie war
+wichtig zu wissen:** ein **DNS-Ausfall des Heimnetzes** hat den Bot am Freitagabend **von selbst**
+abgeschaltet (Details 10.3). Für den 10-Tage-Lauf ist daraus eine feste Prozedur geworden (10.4/10.5).
+
+### 10.2 Verdikt je Prüfkriterium
+
+„Schwelle" = die vorab registrierte Grenze. Alle Kriterien wurden **vor** dem Lauf festgelegt
+(`--prereg v5`); nachträglich wurde nichts geändert.
+
+| K | Was geprüft wird | Gemessener Wert (Tag 1 / Tag 2) | Schwelle | Ergebnis |
+|---|---|---|---|---|
+| K1 | Wie oft starten die vier Dienste im Fenster? | Scheduler **1** · Recorder **0** · Discovery **0** · Web-UI **0** | ≤ 2 je Dienst | ✅ bestanden |
+| K2 | Liefert jeder Arm an jedem Handelstag Daten? (Bot-Health · Bars · Discovery-Zyklen) | 7 832 / 11 385 Health-Events · 11 678 / 15 291 Bars · 24 / 24 Discovery-Zyklen | je Tag ≥ 1 | ✅ bestanden |
+| K3 | Geschlossene autonome Trades im Fenster (nur berichtet) | 9 (Mi 4, Do 5) | — | — |
+| K4 | Tage mit „Heartbeat ok" (nur berichtet) | 2 von 2 | — | — |
+| K5 | Schwere Fehler (CRITICAL) je 24 h nach einem eröffneten Trade | **0** | ≤ 5 | ✅ bestanden |
+| K6 | Wird das Token-Budget der **nicht befreiten** Modelle vor 17:30 leer? | **0** Calls / **0** Tokens (nur MiniMax, Abo) · befreit gemessen: Mi 93 Calls / 292 152 Tokens, Do 63 / 215 322 | nie vor 17:30 | ✅ bestanden |
+| K7 | Unveränderte Limits + jede Startzeile trägt das Profil + alle Trades im Demo-Konto | 1 Startzeile `all_m3` · Limits 5 Trades / 1 800 € Tagesverlust · 9 geschlossene Trades, **alle Demo** | unverändert | ✅ bestanden |
+| K8 | Läuft der Bot (Zyklen · Bars · Heartbeat) je Handelstag? | 7 832 / 11 385 Zyklen · 11 678 / 15 291 Bars · 1 / 1 | je Tag ≥ 1 | ✅ bestanden |
+| K9 | Ungeplante Neustarts (aus dem System-Journal) | **0** | ≤ 10 je Tag | ✅ bestanden |
+| K10 | Lern-Extraktion (Instinkte) ohne Fehler und mit Belegen | 41 Instinkte, 0 Fehler, 0 ohne Beleg | 0 / 0 / alle belegt | ✅ bestanden |
+| K11 | Divergenz-Messung (Broker-Preis gegen Marktdaten) | 8 / 8 Tage | je Tag ≥ 1 | ✅ bestanden |
+| K12 | **Verfügbarkeit des KI-Modells** (der Ersatz für das leere Budget-Kriterium K6) | Mi: 26 erfolgreiche Research-Läufe, 2 Ausfälle (4,7 %), längste Ausfallserie 1 · Do: 16, 0, 0 | ≥ 1 Erfolg/Tag · Serie < 3 · ≤ 10 % Ausfälle | ✅ bestanden |
+
+**Zusatzprüfung (Gegenlauf):** Würde man das Fenster um den Freitag verlängern, wäre das Ergebnis
+**unverändert bestanden** (K5 stiege auf exakt 5 = die Grenze). Das Ergebnis hängt also **nicht** an
+der Frage, ob der Freitag zum Fenster gehört.
+
+### 10.3 Wie der Lauf endete — der einzige echte Befund
+
+| Zeit (Berlin, Fr 20.11.) | Ereignis |
+|---|---|
+| 20:31:49 | Der **DNS-Server des Heimnetzes** war kurz nicht erreichbar (`Temporary failure in name resolution`). Der Bot versuchte, die Broker-Verbindung zu erneuern → Fehler. |
+| 20:32:29 | 2. Fehlversuch (der Bot wartet 30 s und versucht es erneut) |
+| 20:33:35 | 3. Fehlversuch ⇒ **der eingebaute Schutzmechanismus greift**: nach 3 Fehlern in Folge setzt der Bot den „Kill-Switch", beendet sich sauber und **stellt sich nicht selbst wieder an** (Exit 0). Die Sperrdatei `data/state/KILL` bleibt liegen, bis ein Mensch sie löscht. |
+| 20:33:45 | Beim orderly Shutdown schlägt derselbe DNS-Fehler noch einmal fehl ⇒ sauber beendet. **Keine offene Position, kein Reboot, kein Eingriff von außen.** |
+
+**Was das für den 10-Tage-Lauf heißt (und warum es in die Prozedur geschrieben wurde):**
+
+- **Ein solcher Ausfall kostet genau 5 schwere Fehler** ⇒ K5 landet **exakt auf der Grenze** (5 von 5)
+  ⇒ bestanden, aber **ohne Reserve**. Ein zweiter Ausfall im selben 24-Stunden-Fenster ⇒ K5 **failt**.
+- **Er kostet außerdem einen Neustart** (Sperrdatei löschen + starten). Das Start-Budget ist 2 ⇒ ein
+  Ausfall passt noch hinein, **zwei Ausfälle ⇒ K1 failt**.
+- **Das Risiko sitzt im Abendfenster** (17:30–21:00, die „Warmhalte"-Phase). Ein Ausfall **nach 17:30**
+  kostet nur den Abend; ein Ausfall **zwischen 09:00 und 17:30** kostet den Rest des Handelstags.
+- **Der neue Netz-Retry im Start-Check hilft hier nicht** — er greift nur **vor** dem ersten Zyklus.
+  Im Shakedown wurde er deshalb **nie gebraucht** (und damit nicht getestet).
+- **Der Betrieb lief über das Fensterende hinaus** (Mi 07:30 bis Fr 20:33, ein Handelstag mehr). Für
+  die Auswertung irrelevant (der Freitag liegt außerhalb), aber im 10-Tage-Lauf ist es jetzt eine
+  feste Regel: der Bot läuft vom Start am D1 bis zum Ende des Laufs.
+
+### 10.4 Was der 10-Tage-Lauf von eurofleet braucht — die Kurzliste
+
+| Zeitraum | Bitte |
+|---|---|
+| **Mo 23.11. 00:00 – Sa 05.12. 06:00** | **VM 201 nicht anfassen:** kein Patch, kein Reboot, kein Neustart einer `tradingbot-*`-Unit, keine Änderung an den Bot-Dateien. Ein Reboot wäre formal ein Verstoß gegen die Vorregistrierung und würde zusätzlich Neustart-Zeilen verbrauchen. |
+| **Bot-LLM-Fenster: Mo–Fr 09:00–18:00 Berlin** | **Keine Ausführer-Sitzung auf dem gemeinsamen MiniMax-Key.** Nachts, am Wochenende und an Feiertagen sowie mit anderem Key/Provider: erlaubt. |
+| **Sa 21.11. 00:00 (heute Nacht)** | **Normal wie bisher** — der Bot steht im Hold und ist durch die Sperrdatei zusätzlich abgesichert; der Ruhefenster-Marker gilt erst ab Mo 23.11. |
+| **Sa 28.11. 00:00 (Wochenlauf mitten im Fenster)** | Wird vom **Ruhefenster-Marker** automatisch übersprungen — dafür ist der Marker gedacht. |
+
+### 10.5 Offene Fragen (und unsere Empfehlung)
+
+**Entscheidungen, die beim Nikinger liegen — sie blockieren den Start, nicht die Analyse:**
+
+| # | Frage | Empfehlung | Begründung |
+|---|---|---|---|
+| 1 | **Einheit für das Token-Kriterium im 10-Tage-Lauf** (bisher: „Budget der nicht befreiten Modelle" — unter MiniMax strukturell nie verletzbar, also eine Prüfung **ohne Messwert**) | **Call-Quote für das Abo** als zusätzliches Kriterium: **höchstens 200 KI-Calls und 800 000 KI-Tokens je Handelstag** | Gemessen im Shakedown: 93/292 152 (Mi), 63/215 322 (Do), 131/396 535 (Fr) ⇒ die Grenze ist die Spitze plus Reserve. Die Alternative (Euro-Cap) wäre bei einem Abo ebenfalls eine Prüfung ohne Messwert. |
+| 2 | **Modell: MiniMax-M3 oder MiniMax-M3.1-Flash?** | **M3 bleibt** | Für Flash fehlt im Bot die Preiszeile (der Start würde verweigert) und das Denk-Verhalten unterscheidet sich ⇒ die mühsam kalibrierten Grenzwerte (Lern-Extraktion 32 768 Tokens, Debatte 240 s / 24 000 Tokens) müssten neu vermessen werden. Die gemessene Freigabequote des Schlichters (4 von 13 bzw. 5 von 8) ist zu kleine Fallzahl für einen Qualitätsvergleich. |
+| 3 | **Startdatum des 10-Tage-Laufs** | **Mo 23.11.2026, 07:30** (10 Handelstage bis Fr 04.12.) | Der Wochenlauf vom Sa 28.11. liegt **im** Fenster (⇒ Marker), der vom Sa 05.12. dahinter. Die Auswertung wäre am Sa 05.12. |
+
+**Schritte, die der Betreiber (nicht eurofleet) vor dem Start erledigt:**
+
+- Die **sticky Sperrdatei** `data/state/KILL` (Grund `auto:backoff`, vom Bot selbst gesetzt) **muss
+  bewusst gelöscht werden** — sonst startet der Bot nicht bzw. stoppt sofort. Das ist ein bewusster
+  Handgriff, kein Automatismus.
+- Der **Ruhefenster-Marker** `data/state/QUIET_WINDOW` wird unmittelbar vor dem Start geschrieben
+  (Pfad/Format/Werte in 9.2b) und nach dem Lauf wieder entfernt.
+- Die **Vorregistrierung** des 10-Tage-Laufs wird vor dem Start freigegeben und committet; der Start
+  erfolgt am Morgen von D1 **vor 09:00 Berlin**.
+
+### 10.6 Was wir von hier nicht selbst messen können
+
+- **MiniMax-Kontingent laut Konsole** (Tages-/Wochenverbrauch) — kein Zugriff von hier. Für den
+  10-Tage-Lauf sind die Bot-Last von 0,2–0,4 Mio. Tokens/Tag und die 63–131 Calls/Tag gemessen; ob
+  zusätzlich Ausführer-Zeit auf demselben Key verbraucht wurde, ist nur auf der Konsole sichtbar.
+- **Ob im Shakedown-Fenster eine Ausführer-Sitzung auf dem Key lief** — im Repo nicht prüfbar; die
+  Bot-Last allein ist mit „nur Bot" vereinbar.
+- **Ob der Wochenlauf die VM nachts anfasst** — nur eurofleet weiß es.
+
+### 10.7 Empfehlung an eurofleet in einem Satz
+
+**Bitte in der Zeit vom Mo 23.11. bis Sa 05.12. die VM 201 nicht anfassen und tagsüber auf dem
+gemeinsamen MiniMax-Key keine Ausführer-Sitzung laufen lassen** — alles andere (Patch außerhalb des
+Fensters, Reboots nachts, Ausführer-Arbeit außerhalb der Bot-Fenster) bleibt wie bisher möglich; der
+Ruhefenster-Marker übernimmt die Absicherung des Samstags-Wochenlaufs vom 28.11. automatisch.
