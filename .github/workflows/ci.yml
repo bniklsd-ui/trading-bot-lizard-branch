@@ -1,0 +1,66 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # No keyring access at all: a test that does not mock the credential read fails.
+      PYTHON_KEYRING_BACKEND: keyring.backends.fail.Keyring
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Tests, scripts and systemd units expect the production checkout path, and
+      # data/state/ is not tracked.
+      - name: Mirror the production layout
+        run: |
+          sudo mkdir -p /home/trading-bot
+          sudo ln -s "$GITHUB_WORKSPACE" /home/trading-bot/trading-bot
+          mkdir -p data/state
+
+      - name: Install dependencies and phase packages
+        working-directory: /home/trading-bot/trading-bot
+        run: |
+          python -m venv phase1_broker_wrapper/.venv
+          PY="$PWD/phase1_broker_wrapper/.venv/bin/python"
+          reqs=()
+          for f in */requirements.txt; do reqs+=(-r "$f"); done
+          "$PY" -m pip install "${reqs[@]}"
+          PYTHON="$PY" bash scripts/dev_install.sh
+
+      # Test-Sweep from phase17_testbed/CLAUDE.md, one directory at a time, plus
+      # meta_m1_harness. Every suite runs; the step fails if any of them failed.
+      - name: Test sweep
+        working-directory: /home/trading-bot/trading-bot
+        run: |
+          # systemd-analyze --user (called by scripts/install_units.sh in tests) needs it.
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"
+          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+          PY="$PWD/phase1_broker_wrapper/.venv/bin/python"
+          failed=()
+          for d in phase1_broker_wrapper phase2_persistence phase3_external_data phase4_research \
+                   phase5_execution phase6_debate phase7_reward phase8_scheduler phase9_universe \
+                   phase10_v3 phase12_data_foundation phase13_live_data phase14_discovery \
+                   phase15_v4 phase16_activation . meta_m1_harness; do
+            echo "::group::$d"
+            (cd "$d" && "$PY" -m pytest tests/ -q -p no:cacheprovider) || failed+=("$d")
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::failed suites: ${failed[*]}"
+            exit 1
+          fi
